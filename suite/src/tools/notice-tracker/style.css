@@ -1,0 +1,13 @@
+.nt-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.nt-tile { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); }
+.nt-tile b { font: 700 1.9rem/1 var(--display); }
+.nt-tile span { color: var(--muted); font-size: .84rem; font-weight: 600; }
+.nt-tile.bad b { color: #ff8d98; } .nt-tile.warn b { color: var(--amber); } .nt-tile.info b { color: var(--cyan); } .nt-tile.good b { color: #7ff0b8; }
+.nt-grid { grid-template-columns: minmax(0, 360px) minmax(0, 1fr); }
+.nt-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nt-due { display: block; margin: -4px 0 12px; color: var(--cyan); font-size: .92rem; }
+.nt-law { margin: 12px 0 0; }
+.nt-sub { display: block; color: var(--faint); font-size: .78rem; }
+.nt-acts { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.nt-foot { margin-top: 14px; }
+@media (max-width: 860px) { .nt-tiles { grid-template-columns: 1fr 1fr; } .nt-grid { grid-template-columns: 1fr; } }

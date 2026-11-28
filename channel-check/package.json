@@ -1,0 +1,30 @@
+{
+  "name": "vynoriq-channel-check",
+  "version": "0.1.0",
+  "description": "Free, open-source channel auditor for YouTube creators: spots reused / repetitive content risks before you apply for monetization. Runs 100% in your browser. English + Urdu.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "youtube",
+    "monetization",
+    "ypp",
+    "reused-content",
+    "creator-tools",
+    "urdu",
+    "open-source"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": false
+}

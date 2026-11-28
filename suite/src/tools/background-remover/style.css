@@ -1,0 +1,15 @@
+.br-start { display: grid; gap: 12px; max-width: 760px; }
+.br-bgs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.br-bg { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--line-2); padding: 0; }
+.br-bg.none { background: repeating-conic-gradient(#888 0 25%, #ccc 0 50%) 50% / 12px 12px; }
+.br-bg.on { box-shadow: 0 0 0 3px var(--cyan); }
+.br-acts { display: grid; gap: 8px; margin-bottom: 10px; }
+.br-view { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.br-view figure { margin: 0; display: grid; gap: 6px; place-items: center; border-radius: 12px; overflow: hidden; min-height: 240px; background: rgba(255,255,255,.04); }
+.br-view img { max-width: 100%; max-height: 60vh; object-fit: contain; }
+.br-view figcaption { color: var(--muted); font-size: .8rem; padding-bottom: 6px; }
+.br-out.checker { background: repeating-conic-gradient(#d9d9d9 0 25%, #fff 0 50%) 50% / 20px 20px; }
+.br-out figcaption { color: #333; }
+.br-wait { color: #666; font-weight: 700; }
+@media (max-width: 860px) { .k-grid2 > section.k-card { order: -1; } }
+@media (max-width: 560px) { .br-view { grid-template-columns: 1fr; } }

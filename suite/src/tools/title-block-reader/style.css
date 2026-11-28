@@ -1,0 +1,14 @@
+.tb-start { display: grid; gap: 12px; max-width: 760px; }
+.tb-more { margin-top: 16px; }
+.tb-table td input { min-width: 70px; }
+.tb-num input { min-width: 210px; font-weight: 700; }
+.tb-rev input, .tb-xs input { min-width: 54px; width: 60px; }
+.tb-title input { min-width: 220px; }
+.tb-sm input { min-width: 90px; }
+.tb-file { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; color: var(--faint) !important; }
+.tb-file small { display: block; white-space: normal; color: var(--amber); }
+tr.warn td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+.tb-acts { white-space: nowrap; display: flex; gap: 6px; }
+.tb-prev-row td { padding: 0 12px; border-bottom: 0; }
+.tb-prev:not(:empty) { padding: 8px 0 14px; }
+.tb-crop { max-width: 100%; height: auto; border-radius: 8px; background: #fff; }

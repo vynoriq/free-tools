@@ -1,0 +1,7 @@
+.vs-start { display: grid; gap: 12px; max-width: 760px; }
+.vs-video { width: 100%; max-height: 70vh; border-radius: 12px; background: #000; }
+.vs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vs-est { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 10px; align-items: baseline; margin: 14px 0; padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.vs-est span { color: var(--muted); font-size: .8rem; }
+.vs-est b { font: 700 .98rem var(--display); }
+@media (max-width: 860px) { .k-grid2 > section.k-card { order: -1; } }

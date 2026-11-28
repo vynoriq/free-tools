@@ -1,0 +1,14 @@
+.pp-edit { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: start; }
+.pp-stage { display: grid; justify-items: center; gap: 10px; }
+.pp-stage p { max-width: 300px; text-align: center; margin: 0; }
+.pp-frame { position: relative; border-radius: 4px; overflow: hidden; cursor: grab; touch-action: none; box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 24px 50px -16px rgba(0,0,0,.9); background: #fff; }
+.pp-frame:active { cursor: grabbing; }
+.pp-canvas { display: block; }
+.pp-guide { position: absolute; inset: 0; pointer-events: none; }
+.pp-oval { position: absolute; left: 22%; right: 22%; top: 12%; bottom: 20%; border: 2px dashed rgba(63,245,236,.9); border-radius: 50% 50% 46% 46%; box-shadow: 0 0 0 999px rgba(5,4,20,.18); }
+.pp-top, .pp-chin { position: absolute; left: 8%; right: 8%; height: 0; border-top: 1.5px solid rgba(161,132,255,.95); }
+.pp-top { top: 10%; } .pp-chin { top: 80%; }
+.pp-acts { display: grid; gap: 8px; margin: 8px 0 14px; }
+.pp-tips { margin: 0; padding-left: 18px; color: var(--muted); font-size: .86rem; display: grid; gap: 4px; }
+@media (max-width: 700px) { .pp-edit { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .k-grid2 > section.k-card { order: -1; } }

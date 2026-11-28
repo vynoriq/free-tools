@@ -1,0 +1,30 @@
+{
+  "name": "vynoriq-naming-checker",
+  "version": "0.1.0",
+  "description": "Free, open-source file naming checker for construction documents and drawings (ISO 19650 style). Runs in your browser; files are never uploaded.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "iso19650",
+    "document-control",
+    "naming-convention",
+    "construction",
+    "aec",
+    "bim",
+    "open-source"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "private": false
+}

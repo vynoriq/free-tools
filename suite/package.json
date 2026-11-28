@@ -1,0 +1,28 @@
+{
+  "name": "vynoriq-tools-suite",
+  "version": "0.1.0",
+  "description": "Free Vynoriq browser tools: PDF Studio, Image Squeeze, Passport Photo, Transmittal Maker, Notice Tracker, Title Block Reader, Link Page, Thumbnail Check, Urdu Writer, Roman to Urdu. Files never leave your device.",
+  "license": "MIT",
+  "type": "module",
+  "private": false,
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node prune-dist.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/noto-nastaliq-urdu": "^5.3.0",
+    "@huggingface/transformers": "^4.3.2",
+    "mammoth": "^1.13.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0",
+    "xlsx": "^0.18.5"
+  }
+}

@@ -1,0 +1,10 @@
+.up-start { display: grid; gap: 12px; max-width: 760px; }
+.up-acts { display: grid; gap: 8px; margin: 12px 0; }
+.up-cmp { position: relative; border-radius: 12px; overflow: hidden; background: #111; display: grid; }
+.up-cmp > img { grid-area: 1 / 1; width: 100%; max-height: 70vh; object-fit: contain; image-rendering: auto; }
+.up-before { image-rendering: pixelated; }
+.up-line { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 10px rgba(0,0,0,.6); pointer-events: none; }
+.up-knob { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+.up-tag { position: absolute; top: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(0,0,0,.65); color: #fff; font-size: .76rem; font-weight: 700; pointer-events: none; }
+.up-tag.l { left: 10px; } .up-tag.r { right: 10px; }
+@media (max-width: 860px) { .k-grid2 > section.k-card { order: -1; } }

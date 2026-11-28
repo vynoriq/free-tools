@@ -1,0 +1,10 @@
+.oc-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.oc-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+.oc-pic { display: grid; gap: 6px; align-content: start; }
+.oc-pic img { width: 100%; border-radius: 10px; background: #fff; }
+.oc-pic small { color: var(--faint); font-size: .78rem; overflow-wrap: anywhere; }
+.oc-out { display: grid; gap: 10px; }
+.oc-text { width: 100%; min-height: 220px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(5,4,20,.6); font: 16px/1.7 var(--body); resize: vertical; }
+.oc-text.rtl { font: 22px/2.1 var(--urdu); }
+.oc-text:focus { outline: none; border-color: var(--cyan); }
+@media (max-width: 640px) { .oc-row { grid-template-columns: 1fr; } .oc-pic img { max-height: 220px; object-fit: contain; } }

@@ -1,0 +1,10 @@
+.tm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tm-acts { display: grid; gap: 8px; margin-top: 6px; }
+.tm-sel { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(5,4,20,.6); }
+.tm-num { width: 64px !important; min-width: 0 !important; }
+.tm-rev input { min-width: 56px !important; }
+.tm-paste { display: grid; gap: 8px; margin-top: 14px; }
+.tm-paste textarea { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(5,4,20,.6); resize: vertical; }
+.tm-paste .k-btn { justify-self: start; }
+.k-table td:nth-child(2) input { min-width: 230px; font-weight: 700; }
+.k-table td:nth-child(4) input { min-width: 200px; }
