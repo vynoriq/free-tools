@@ -125,6 +125,21 @@
   "k": "link in bio linktree alternative instagram tiktok bio link whatsapp page"
  },
  {
+  "slug": "github-profile",
+  "name": "GitHub Profile Check",
+  "cat": "marketing",
+  "tagline": "Score and fix your GitHub profile",
+  "title": "GitHub Profile Check — score your GitHub profile and make a profile README free",
+  "instead": "paid profile reviews",
+  "text": "Type a GitHub username to get a score out of 100, a checklist with the biggest wins first, a review of your top projects, and a ready profile README. Public data only: no sign-in, no token.",
+  "tags": [
+   "Score /100",
+   "Checklist",
+   "README generator"
+  ],
+  "k": "github profile checker github profile readme generator optimize github profile review score recruiter portfolio"
+ },
+ {
   "slug": "thumbnail-check",
   "name": "Thumbnail Check",
   "cat": "creators",

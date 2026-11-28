@@ -99,6 +99,9 @@ SUITE = {
     # Urdu OCR: a scan frame around Urdu-style strokes.
     'urdu-ocr': tile('#0d4450', user=True, glyph=f'''<path d="M12 21v-5a3 3 0 0 1 3-3h5M44 13h5a3 3 0 0 1 3 3v5M52 43v5a3 3 0 0 1-3 3h-5M20 51h-5a3 3 0 0 1-3-3v-5" {W}/>
 <path d="M20 34c3-5 7-5 10 0s7 5 10 0 5-4 4-8" {A}/><circle cx="26" cy="41" r="1.8" fill="url(#a)"/><circle cx="36" cy="25" r="1.8" fill="url(#a)"/>'''),
+    # GitHub Profile Check: a profile card with a score ring.
+    'github-profile': tile('#1d3170', user=True, glyph=f'''<rect x="10" y="14" width="34" height="38" rx="5" {W}/><circle cx="27" cy="27" r="5.5" {W}/><path d="M18 44c1.5-5 5-7.5 9-7.5s7.5 2.5 9 7.5" {W}/>
+<circle cx="45" cy="42" r="10.5" fill="#0a0920"/><circle cx="45" cy="42" r="9" {A}/><path d="M41 42.3l3 3 5-5.6" {A}/>'''),
 }
 
 OUT = {

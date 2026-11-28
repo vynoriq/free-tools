@@ -15,7 +15,7 @@ No account. No upload. No watermark. Works on phone and PC.
 
 Paid apps charge a monthly fee for jobs your own computer can do. Every tool here runs **entirely in your browser** — your PDFs, photos, videos and schedules never leave your device. The code is open, so anyone can check that.
 
-## The tools (20 live)
+## The tools (21 live)
 
 ### Construction and engineering
 | Tool | What it does | Free instead of |
@@ -49,6 +49,7 @@ Paid apps charge a monthly fee for jobs your own computer can do. Every tool her
 | [Monetization Auditor](https://vynoriq.com/tools/monetization-auditor/) | YouTube reused-content self-check (English / Urdu) | paid channel audits |
 | [Thumbnail Check](https://vynoriq.com/tools/thumbnail-check/) | See your thumbnail before you post | paid thumbnail testers |
 | [Link Page](https://vynoriq.com/tools/link-page/) | A free link-in-bio page | Linktree Pro |
+| [GitHub Profile Check](https://vynoriq.com/tools/github-profile/) | Score and fix your GitHub profile, and get a profile README | paid profile reviews |
 
 ### Urdu
 | Tool | What it does | Free instead of |
