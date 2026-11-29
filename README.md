@@ -24,7 +24,7 @@ Paid apps charge a monthly fee for jobs your own computer can do. Every tool her
 ### Construction and engineering
 | Tool | What it does | Free instead of |
 |---|---|---|
-| [PlanMark](https://vynoriq.com/tools/planmark/) | Mark up PDF drawings, take off length/area/count, compare revisions | Bluebeam Revu |
+| [PlanMark](https://vynoriq.com/tools/planmark/) | Mark up PDF drawings, take off length/area/count, compare revisions (code: [`redline/`](redline)) | Bluebeam Revu |
 | [XER Viewer](https://vynoriq.com/tools/xer-viewer/) | Open Primavera P6 `.xer` files: Gantt, critical path, DCMA-style health check, compare two updates, Excel export | P6 licence, paid XER readers |
 | [NameGuard](https://vynoriq.com/tools/nameguard/) | Check drawing and document file names against ISO 19650-style rules | manual checks |
 | [Transmittal Maker](https://vynoriq.com/tools/transmittal-maker/) | Numbered transmittals as PDF, with a log | Aconex transmittals |
