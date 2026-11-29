@@ -1,0 +1,55 @@
+name: "🛠️ Request a free tool"
+description: Tell us about a paid app or a daily task you wish had a free tool. We build the most-requested ones.
+title: "[Tool request] "
+labels: ["tool request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Every Vynoriq tool is free, runs in your browser and never uploads your files.
+        Please search the [existing requests](https://github.com/vynoriq/free-tools/issues?q=label%3A%22tool+request%22) first: if your idea is there, add a 👍 to it. Requests with the most 👍 get built first.
+  - type: input
+    id: what
+    attributes:
+      label: What should the tool do?
+      description: One sentence is enough.
+      placeholder: "e.g. Compare two Excel files and highlight the differences"
+    validations:
+      required: true
+  - type: input
+    id: instead
+    attributes:
+      label: Which paid app or website does it replace? (optional)
+      placeholder: "e.g. Draftable, Beyond Compare"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - PDF and documents
+        - Documentation / construction (drawings, schedules, transmittals)
+        - Images
+        - Video and audio
+        - Urdu
+        - Creators and marketing
+        - Developers
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How would you use it?
+      description: Your steps today, what files go in and what should come out. Screenshots help.
+      placeholder: "Today I open both files, compare them by eye… I would drop two .xlsx files and get a report."
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often would you use it?
+      options:
+        - Every day
+        - Every week
+        - Sometimes
+  - type: markdown
+    attributes:
+      value: "Please do not paste private documents, client names or passwords here: this page is public."

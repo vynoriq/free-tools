@@ -1,0 +1,48 @@
+name: "🤖 Request an AI agent or AI tool"
+description: An AI helper that does a job for you: reads documents, fills forms, writes replies, checks files, and more.
+title: "[AI agent request] "
+labels: ["ai agent request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the job, not the technology. We look for ways to do it **on your own device** where we can, so your data stays private.
+        Already requested? Add a 👍 to the [existing AI requests](https://github.com/vynoriq/free-tools/issues?q=label%3A%22ai+agent+request%22).
+  - type: input
+    id: job
+    attributes:
+      label: What job should the AI agent do?
+      placeholder: "e.g. Read a drawing register PDF and list missing revisions"
+    validations:
+      required: true
+  - type: textarea
+    id: input-output
+    attributes:
+      label: What goes in, and what should come out?
+      placeholder: "In: 20 PDF drawings. Out: an Excel register with number, title, revision, date."
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where would you use it?
+      options:
+        - In the browser (vynoriq.com/tools)
+        - Inside Ayra, the AI assistant on my PC
+        - On my phone
+        - Not sure
+  - type: dropdown
+    id: privacy
+    attributes:
+      label: Can the data leave your computer?
+      options:
+        - No, it must stay on my device
+        - Yes, an online AI service is fine
+        - Not sure
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do this today, and how long does it take?
+  - type: markdown
+    attributes:
+      value: "Please do not paste private documents, client names or passwords here: this page is public."

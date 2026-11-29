@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "🌐 Try all the free tools"
+    url: https://vynoriq.com/tools/
+    about: 43 free tools that run in your browser. Nothing is uploaded.
+  - name: "🗺️ See what we are building next"
+    url: https://github.com/vynoriq/free-tools/blob/main/ROADMAP.md
+    about: The public roadmap, sorted by votes.
+  - name: "💬 Ayra, the AI assistant: help and support"
+    url: https://vynoriq.com/support
+    about: Questions about Ayra, activation or payments go to the help desk, not GitHub.

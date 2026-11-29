@@ -1,0 +1,26 @@
+name: "🐞 Something is not working"
+description: A tool gives an error, a wrong result or does not open.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Which tool?
+      placeholder: "e.g. https://vynoriq.com/tools/merge-pdf/"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: "e.g. Chrome 131 on Windows 11, or Safari on iPhone"
+  - type: markdown
+    attributes:
+      value: "Please do not attach private files. A small sample file that shows the problem is perfect."

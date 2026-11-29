@@ -11,6 +11,10 @@ No account. No upload. No watermark. Works on phone and PC.
 
 </div>
 
+## Request a tool or an AI agent
+
+Missing a tool you pay for today? **[Request a free tool](https://github.com/vynoriq/free-tools/issues/new?template=tool-request.yml)** or **[an AI agent](https://github.com/vynoriq/free-tools/issues/new?template=agent-request.yml)**, and add a 👍 to the ideas you like. The most-voted ideas are built first: see the [roadmap](ROADMAP.md).
+
 ## Why
 
 Paid apps charge a monthly fee for jobs your own computer can do. Every tool here runs **entirely in your browser** — your PDFs, photos, videos and schedules never leave your device. The code is open, so anyone can check that.
