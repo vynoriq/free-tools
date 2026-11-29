@@ -7,11 +7,11 @@ Output goes to ./site (copy its contents into public_html/tools/).
 import html
 import json, os, shutil
 import functools
-open = functools.partial(open, encoding="utf-8", newline=chr(10))   # Windows par bhi UTF-8 + LF (cp1252 se build tootta tha)
+open = functools.partial(open, encoding="utf-8", newline=chr(10))   # UTF-8 + LF on Windows too (the default cp1252 broke the build)
 
 
 def fit_title(t, limit=60):
-    """27 Nov: Google ~60 haroof ke baad title kaat deta hai. Sirf <title> chhota (og:title poora rehta hai)."""
+    """Google cuts titles after about 60 characters, so only <title> is shortened (og:title stays complete)."""
     for a, b in ((" — Document Control Academy", " · Vynoriq Academy"), (" — free and open source | Vynoriq Tools", " — free | Vynoriq Tools")):
         if len(t) > limit and t.endswith(a):
             t = t[: -len(a)] + b
@@ -190,7 +190,7 @@ def page(root, cat=None):
     <h1>Free alternatives to <span class="hl">the tools you pay for.</span></h1>
     <p class="lead">Professional tools for construction teams, creators and everyday work. They run in your browser, your files never leave your device, and every line of code is open source.</p>
     <ul class="promises">
-      <li>{icon("gift", 18)}Free, no account</li><li>{icon("lock", 18)}Files stay on your device</li><li>{icon("code", 18)}Open source</li><li>{icon("device", 18)}Phone and PC</li>
+      <li>{icon("gift", 18)}Free, no account</li><li>{icon("lock", 18)}Files stay on your device</li><li><a href="https://github.com/vynoriq/free-tools" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">{icon("code", 18)}Open source on GitHub</a></li><li>{icon("device", 18)}Phone and PC</li>
     </ul>
   </div>
   <div class="hero-art" aria-hidden="true"><div class="orb">
@@ -260,7 +260,7 @@ def page(root, cat=None):
 <section class="oss">
   <span class="oss-ico">{icon("code", 26)}</span>
   <div><b>Open source, so you can trust it</b><span>Read the code, run it on your own server, or help improve it. MIT licence.</span></div>
-  <a class="btn" href="https://github.com/vynoriq" target="_blank" rel="noopener">View on GitHub</a>
+  <a class="btn" href="https://github.com/vynoriq/free-tools" target="_blank" rel="noopener">View on GitHub</a>
 </section>
 </main>
 {footer()}

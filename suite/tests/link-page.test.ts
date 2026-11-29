@@ -13,7 +13,7 @@ describe('Link Page', () => {
   });
   it('makes WhatsApp links from local numbers', () => {
     expect(whatsappUrl('0300 1234567', '')).toBe('https://wa.me/923001234567');
-    expect(whatsappUrl('+971 55 123 4567', 'Hi there')).toBe('https://wa.me/971551234567?text=Hi%20there');
+    expect(whatsappUrl('+44 20 7946 0958', 'Hi there')).toBe('https://wa.me/442079460958?text=Hi%20there');
     expect(whatsappUrl('12', '')).toBeNull();
   });
   it('escapes text and drops bad links in the page', () => {

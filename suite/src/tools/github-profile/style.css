@@ -1,10 +1,10 @@
 .gp-ask { display: flex; gap: 10px; align-items: center; margin-bottom: 18px; }
-.gp-ask input { flex: 1; padding: 13px 15px; border-radius: 13px; border: 1px solid var(--line-2); background: rgba(5,4,20,.6); font-size: 16px; }
+.gp-ask input { flex: 1; padding: 13px 15px; border-radius: 13px; border: 1px solid var(--line-2); background: rgba(6,7,11,.6); font-size: 16px; }
 .gp-res { display: grid; gap: 18px; }
 .gp-sum { display: flex; gap: 22px; align-items: center; }
 .gp-sum h2 { margin: 0 0 4px; }
 .gp-ring { width: 118px; height: 118px; border-radius: 50%; display: grid; place-items: center; flex: none; }
-.gp-ring > div { width: 92px; height: 92px; border-radius: 50%; background: #0b0a22; display: grid; place-content: center; text-align: center; }
+.gp-ring > div { width: 92px; height: 92px; border-radius: 50%; background: #0e1016; display: grid; place-content: center; text-align: center; }
 .gp-ring b { font: 800 34px/1 var(--display); }
 .gp-ring small { color: var(--muted); }
 .gp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -20,7 +20,7 @@
 .gp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
 .gp-projects { display: grid; gap: 8px; }
 .gp-proj { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); gap: 8px; }
-.gp-proj input { width: 100%; padding: 9px 11px; border-radius: 11px; border: 1px solid var(--line); background: rgba(5,4,20,.6); }
+.gp-proj input { width: 100%; padding: 9px 11px; border-radius: 11px; border: 1px solid var(--line); background: rgba(6,7,11,.6); }
 .gp-outcol { display: grid; gap: 10px; position: sticky; top: 16px; }
-.gp-md { width: 100%; min-height: 420px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: #07061a; color: var(--ink-2); font: 13px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+.gp-md { width: 100%; min-height: 420px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: #0a0b10; color: var(--ink-2); font: 13px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
 @media (max-width: 720px) { .gp-ask { flex-direction: column; align-items: stretch; } .gp-sum { flex-direction: column; text-align: center; } .gp-two, .gp-proj { grid-template-columns: 1fr; } .gp-outcol { position: static; } }

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f0d2e"/><stop offset="1" stop-color="#090820"/></linearGradient>
+<radialGradient id="gl" cx=".78" cy=".18" r=".6"><stop offset="0" stop-color="#4f7dff" stop-opacity=".34"/><stop offset="1" stop-color="#4f7dff" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl2" cx=".1" cy="1" r=".6"><stop offset="0" stop-color="#2b4fe0" stop-opacity=".28"/><stop offset="1" stop-color="#2b4fe0" stop-opacity="0"/></radialGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f7dff"/><stop offset="1" stop-color="#2b4fe0"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity=".06"/></pattern>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+.ln{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lf{fill:none;stroke:#fff;stroke-opacity:.22;stroke-width:1.5;stroke-linecap:round}
+.ax{fill:none;stroke:url(#ac);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gp{fill:#fff;fill-opacity:.06;stroke:#fff;stroke-opacity:.35;stroke-width:1.5}
+.sf{fill:#fff;fill-opacity:.9}
+.t{font:600 13px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.85}
+.ts{font:600 10px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.55;letter-spacing:.08em}
+.stamp{transform-origin:372px 230px;animation:st .6s cubic-bezier(.34,1.56,.64,1) .6s both}@keyframes st{from{transform:scale(1.8) rotate(-20deg);opacity:0}to{transform:rotate(-12deg)}}.plane{animation:fl 3.5s ease-in-out infinite alternate}@keyframes fl{from{transform:translate(-6px,6px)}to{transform:translate(8px,-8px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="640" height="360" rx="24" fill="url(#bg)"/>
+<rect width="640" height="360" rx="24" fill="url(#grid)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl2)"/>
+
+<g transform="rotate(-8 240 184)"><rect x="150" y="74" width="180" height="220" rx="10" fill="#14123a" fill-opacity="0.9" stroke="#fff" stroke-opacity=".3"/><rect x="172" y="92" width="80" height="12" rx="6" fill="url(#ac)" fill-opacity=".8"/><path class="lf" d="M172 120H300"/><path class="lf" d="M172 138H274"/><path class="lf" d="M172 156H248"/><path class="lf" d="M172 174H300"/><path class="lf" d="M172 192H274"/><path class="lf" d="M172 210H248"/><path class="lf" d="M172 228H300"/><path class="lf" d="M172 246H274"/></g><g transform="rotate(4 280 174)"><rect x="190" y="64" width="180" height="220" rx="10" fill="#14123a" fill-opacity="0.95" stroke="#fff" stroke-opacity=".3"/><rect x="212" y="82" width="80" height="12" rx="6" fill="url(#ac)" fill-opacity=".8"/><path class="lf" d="M212 110H340"/><path class="lf" d="M212 128H314"/><path class="lf" d="M212 146H288"/><path class="lf" d="M212 164H340"/><path class="lf" d="M212 182H314"/><path class="lf" d="M212 200H288"/><path class="lf" d="M212 218H340"/><path class="lf" d="M212 236H314"/></g><g transform="rotate(0 320 180)"><rect x="230" y="70" width="180" height="220" rx="10" fill="#14123a" fill-opacity="1" stroke="#fff" stroke-opacity=".3"/><rect x="252" y="88" width="80" height="12" rx="6" fill="url(#ac)" fill-opacity=".8"/><path class="lf" d="M252 116H380"/><path class="lf" d="M252 134H354"/><path class="lf" d="M252 152H328"/><path class="lf" d="M252 170H380"/><path class="lf" d="M252 188H354"/><path class="lf" d="M252 206H328"/><path class="lf" d="M252 224H380"/><path class="lf" d="M252 242H354"/></g>
+<g class="stamp"><circle cx="372" cy="230" r="46" fill="none" stroke="#3ee08f" stroke-width="4"/><circle cx="372" cy="230" r="38" fill="none" stroke="#3ee08f" stroke-width="1.5"/>
+<text x="341" y="235" style="font:800 15px Inter,Arial,sans-serif;fill:#3ee08f;letter-spacing:.06em">CODE A</text></g>
+<g class="plane"><path d="M470 120l90-36-24 88-22-26z" fill="url(#ac)"/><path d="M514 146l46-62" stroke="#06051a" stroke-width="2"/></g>
+<path class="lf" d="M432 160c20-20 30-26 52-34" stroke-dasharray="4 7"/>
+<text class="ts" x="40" y="340">TRANSMITTAL TR-0142 · ISSUED FOR CONSTRUCTION</text>
+<rect x=".75" y=".75" width="638.5" height="358.5" rx="23.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/>
+</svg>

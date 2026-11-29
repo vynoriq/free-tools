@@ -1,276 +1,613 @@
 [
- {
-  "slug": "pdf-studio",
-  "name": "PDF Studio",
-  "cat": "pdf",
-  "tagline": "Merge, split, rotate and compress PDFs",
-  "title": "PDF Studio — merge, split and compress PDFs free",
-  "instead": "Adobe Acrobat, iLovePDF Premium",
-  "text": "Join PDFs and photos into one file, put pages in order, rotate or remove them, save chosen pages, add page numbers or a watermark, and shrink big scans.",
-  "tags": [
-   "Merge",
-   "Split",
-   "Page numbers",
-   "Watermark",
-   "Compress"
-  ],
-  "k": "merge pdf split pdf compress pdf rotate pdf combine jpg to pdf page numbers watermark ilovepdf acrobat"
- },
- {
-  "slug": "image-squeeze",
-  "name": "Image Squeeze",
-  "cat": "image",
-  "tagline": "Compress and resize photos in a batch",
-  "title": "Image Squeeze — compress and resize photos free",
-  "instead": "TinyPNG Pro",
-  "text": "Drop a batch of photos, pick a size and quality, and get smaller JPEG, WebP or PNG files. See the saving for each photo before you download.",
-  "tags": [
-   "Batch",
-   "JPEG / WebP / PNG",
-   "Resize"
-  ],
-  "k": "compress image reduce photo size resize jpg webp png tinypng whatsapp email"
- },
- {
-  "slug": "passport-photo",
-  "name": "Passport Photo",
-  "cat": "image",
-  "tagline": "Passport and visa photos at the right size",
-  "title": "Passport Photo — visa photo size maker free",
-  "instead": "studio photo apps",
-  "text": "Choose the country, line up the face with the guide, and download the photo at the exact size plus a 4×6 inch sheet ready for printing.",
-  "tags": [
-   "Pakistan",
-   "UAE",
-   "Saudi",
-   "UK",
-   "USA",
-   "Schengen"
-  ],
-  "k": "passport photo visa photo 35x45 2x2 pakistan uae saudi india uk usa schengen print sheet"
- },
- {
-  "slug": "transmittal-maker",
-  "name": "Transmittal Maker",
-  "cat": "construction",
-  "tagline": "Numbered transmittals as PDF, with a log",
-  "title": "Transmittal Maker — document transmittal PDF free",
-  "instead": "Aconex transmittals",
-  "text": "Pick the documents (or paste their names), fill in who it goes to and why, and get a numbered transmittal PDF with signature boxes and a running log for Excel.",
-  "tags": [
-   "Auto numbering",
-   "PDF",
-   "Excel log"
-  ],
-  "k": "transmittal document transmittal form construction submittal cover sheet aconex register"
- },
- {
-  "slug": "notice-tracker",
-  "name": "Notice Tracker",
-  "cat": "construction",
-  "tagline": "Contract notices and time-bar dates",
-  "title": "Notice Tracker — FIDIC notice and time bar tracker",
-  "instead": "contract spreadsheets",
-  "text": "Log every contract notice with its event date and clause. The tracker works out the time-bar date and shows what is overdue or due this week. FIDIC clauses built in.",
-  "tags": [
-   "FIDIC 1999 / 2017",
-   "Time bars",
-   "Excel export"
-  ],
-  "k": "fidic notice time bar claim 20.1 20.2 eot variation contract notice tracker register"
- },
- {
-  "slug": "title-block-reader",
-  "name": "Title Block Reader",
-  "cat": "construction",
-  "tagline": "A drawing register from your PDFs",
-  "title": "Title Block Reader — make a drawing register from PDFs",
-  "instead": "typing registers by hand",
-  "text": "Drop a folder of drawing PDFs. The reader finds the drawing number, revision, title, scale and date in each title block and builds a register you can check and export.",
-  "tags": [
-   "Drawing register",
-   "Revision",
-   "Excel export"
-  ],
-  "k": "drawing register title block extract drawing number revision pdf list document register"
- },
- {
-  "slug": "xer-viewer",
-  "name": "XER Viewer",
-  "cat": "construction",
-  "tagline": "Open Primavera P6 schedules free",
-  "title": "Free XER Viewer, DCMA Health Check & Schedule Compare for Primavera P6",
-  "instead": "Primavera P6 licence, ScheduleReader",
-  "text": "Open Primavera P6 .xer files free in your browser: Gantt chart, critical path and float, a DCMA 14-point style health check, and a compare of two schedule updates. Export to Excel. No licence, no sign-up, nothing uploaded.",
-  "tags": [
-   "Gantt and critical path",
-   "DCMA-style check",
-   "Compare updates"
-  ],
-  "k": "xer viewer primavera p6 reader open xer file online free gantt critical path float dcma 14 point schedule health check compare schedule update excel"
- },
- {
-  "slug": "link-page",
-  "name": "Link Page",
-  "cat": "marketing",
-  "tagline": "A free link-in-bio page",
-  "title": "Link Page — free link in bio page maker",
-  "instead": "Linktree Pro",
-  "text": "Make a link-in-bio page with your photo, links, WhatsApp and shop buttons. See it live as you type, then download one small file to put anywhere.",
-  "tags": [
-   "WhatsApp button",
-   "Themes",
-   "One HTML file"
-  ],
-  "k": "link in bio linktree alternative instagram tiktok bio link whatsapp page"
- },
- {
-  "slug": "github-profile",
-  "name": "GitHub Profile Check",
-  "cat": "marketing",
-  "tagline": "Score and fix your GitHub profile",
-  "title": "GitHub Profile Check — score your GitHub profile and make a profile README free",
-  "instead": "paid profile reviews",
-  "text": "Type a GitHub username to get a score out of 100, a checklist with the biggest wins first, a review of your top projects, and a ready profile README. Public data only: no sign-in, no token.",
-  "tags": [
-   "Score /100",
-   "Checklist",
-   "README generator"
-  ],
-  "k": "github profile checker github profile readme generator optimize github profile review score recruiter portfolio"
- },
- {
-  "slug": "thumbnail-check",
-  "name": "Thumbnail Check",
-  "cat": "creators",
-  "tagline": "See your thumbnail before you post",
-  "title": "Thumbnail Check — preview YouTube thumbnails",
-  "instead": "paid thumbnail testers",
-  "text": "See your thumbnail and title the way viewers will: home feed, search and suggested, on phone and desktop, light and dark. Size, shape and readability are checked too.",
-  "tags": [
-   "YouTube",
-   "Phone + desktop",
-   "Size check"
-  ],
-  "k": "youtube thumbnail preview test thumbnail tester title preview ctr"
- },
- {
-  "slug": "urdu-writer",
-  "name": "Urdu Writer",
-  "cat": "urdu",
-  "tagline": "Type Urdu in Nastaliq",
-  "title": "Urdu Writer — type Urdu Nastaliq online free",
-  "instead": "InPage",
-  "text": "Type Urdu in a proper Nastaliq font with a phonetic keyboard (press a for ا, b for ب). Set size, colour and background, then save a picture or print to PDF.",
-  "tags": [
-   "Nastaliq",
-   "Phonetic keyboard",
-   "PNG + PDF"
-  ],
-  "k": "urdu typing nastaliq inpage online urdu keyboard urdu poetry image jameel noori"
- },
- {
-  "slug": "roman-to-urdu",
-  "name": "Roman to Urdu",
-  "cat": "urdu",
-  "tagline": "Roman Urdu into Urdu script",
-  "title": "Roman to Urdu — convert Roman Urdu to Urdu script",
-  "instead": "manual retyping",
-  "text": "Paste Roman Urdu like \"aap kaise hain\" and get Urdu script. Common words come from a word list and the rest is spelled out letter by letter, so you can fix anything in place.",
-  "tags": [
-   "Word list + rules",
-   "Copy or open in Urdu Writer"
-  ],
-  "k": "roman urdu to urdu converter transliteration urdu script hinglish"
- },
- {
-  "slug": "background-remover",
-  "name": "Background Remover",
-  "cat": "image",
-  "tagline": "Cut out people and products",
-  "title": "Background Remover — remove image background free",
-  "instead": "remove.bg",
-  "text": "Cut out people, products and pets in seconds with an AI that runs in your browser. Keep it see-through or put a clean colour behind it for Amazon, Daraz or Instagram.",
-  "tags": [
-   "AI",
-   "See-through PNG",
-   "Product photos"
-  ],
-  "k": "remove background remove bg transparent png cut out product photo amazon daraz"
- },
- {
-  "slug": "image-upscaler",
-  "name": "Image Upscaler",
-  "cat": "ai",
-  "tagline": "Make small images sharp and large",
-  "title": "Image Upscaler — AI upscale images 2x free",
-  "instead": "Topaz Gigapixel",
-  "text": "Double the size of logos, old photos and screenshots with an AI model that adds real detail instead of blur. Compare before and after with a slider.",
-  "tags": [
-   "AI",
-   "2× size",
-   "Before / after"
-  ],
-  "k": "upscale image enhance photo increase resolution ai upscaler blurry logo"
- },
- {
-  "slug": "caption-maker",
-  "name": "Caption Maker",
-  "cat": "video",
-  "tagline": "Word-by-word captions for Shorts and Reels",
-  "title": "Caption Maker — auto captions in Urdu, Hindi and English",
-  "instead": "Submagic, CapCut Pro",
-  "text": "Drop a video and get captions that light up word by word, in Urdu, Hindi, English or Arabic. Fix any word, pick a style, then save SRT or the video with captions burned in.",
-  "tags": [
-   "Whisper AI",
-   "Urdu + Hindi",
-   "Burn into video"
-  ],
-  "k": "auto captions subtitles srt urdu captions hindi reels shorts tiktok submagic capcut whisper"
- },
- {
-  "slug": "video-squeeze",
-  "name": "Video Squeeze",
-  "cat": "video",
-  "tagline": "Make videos small enough to send",
-  "title": "Video Squeeze — compress video for WhatsApp free",
-  "instead": "paid compressors",
-  "text": "Shrink a video to fit WhatsApp or email, lower the resolution and cut the start or end. It all happens in your browser, so the video never leaves your device.",
-  "tags": [
-   "WhatsApp 16 MB",
-   "Trim",
-   "720p / 480p"
-  ],
-  "k": "compress video reduce video size whatsapp email mp4 trim video"
- },
- {
-  "slug": "office-to-pdf",
-  "name": "Office to PDF",
-  "cat": "pdf",
-  "tagline": "Word, Excel and pictures to PDF",
-  "title": "Office to PDF — convert Word and Excel to PDF free",
-  "instead": "paid converters",
-  "text": "Turn .docx, .xlsx, .csv, text files and pictures into a clean PDF without uploading them. Wide sheets go landscape by themselves.",
-  "tags": [
-   "Word",
-   "Excel",
-   "No upload"
-  ],
-  "k": "word to pdf excel to pdf docx to pdf xlsx to pdf csv convert"
- },
- {
-  "slug": "urdu-ocr",
-  "name": "Urdu OCR",
-  "cat": "urdu",
-  "tagline": "Copy Urdu text out of photos and scans",
-  "title": "Urdu OCR — copy Urdu text from images and PDFs",
-  "instead": "paid Urdu OCR",
-  "text": "Take a photo of a page or drop a scanned PDF and get text you can copy and edit. Reads Urdu, English, Arabic, Persian and Hindi, all on your device.",
-  "tags": [
-   "Urdu + English",
-   "Scanned PDF",
-   "Copy text"
-  ],
-  "k": "urdu ocr image to text urdu text from picture scanned pdf arabic ocr"
- }
+  {
+    "slug": "pdf-studio",
+    "name": "PDF Studio",
+    "cat": "pdf",
+    "tagline": "Merge, split, rotate and compress PDFs",
+    "title": "PDF Studio — merge, split and compress PDFs free",
+    "instead": "Adobe Acrobat, iLovePDF Premium",
+    "text": "Join PDFs and photos into one file, put pages in order, rotate or remove them, save chosen pages, add page numbers or a watermark, and shrink big scans.",
+    "tags": [
+      "Merge",
+      "Split",
+      "Page numbers",
+      "Watermark",
+      "Compress"
+    ],
+    "k": "merge pdf split pdf compress pdf rotate pdf combine jpg to pdf page numbers watermark ilovepdf acrobat"
+  },
+  {
+    "slug": "image-squeeze",
+    "name": "Image Squeeze",
+    "cat": "image",
+    "tagline": "Compress and resize photos in a batch",
+    "title": "Image Squeeze — compress and resize photos free",
+    "instead": "TinyPNG Pro",
+    "text": "Drop a batch of photos, pick a size and quality, and get smaller JPEG, WebP or PNG files. See the saving for each photo before you download.",
+    "tags": [
+      "Batch",
+      "JPEG / WebP / PNG",
+      "Resize"
+    ],
+    "k": "compress image reduce photo size resize jpg webp png tinypng whatsapp email"
+  },
+  {
+    "slug": "passport-photo",
+    "name": "Passport Photo",
+    "cat": "image",
+    "tagline": "Passport and visa photos at the right size",
+    "title": "Passport Photo — visa photo size maker free",
+    "instead": "studio photo apps",
+    "text": "Choose the country, line up the face with the guide, and download the photo at the exact size plus a 4×6 inch sheet ready for printing.",
+    "tags": [
+      "Pakistan",
+      "UAE",
+      "Saudi",
+      "UK",
+      "USA",
+      "Schengen"
+    ],
+    "k": "passport photo visa photo 35x45 2x2 pakistan uae saudi india uk usa schengen print sheet"
+  },
+  {
+    "slug": "transmittal-maker",
+    "name": "Transmittal Maker",
+    "cat": "construction",
+    "tagline": "Numbered transmittals as PDF, with a log",
+    "title": "Transmittal Maker — document transmittal PDF free",
+    "instead": "Aconex transmittals",
+    "text": "Pick the documents (or paste their names), fill in who it goes to and why, and get a numbered transmittal PDF with signature boxes and a running log for Excel.",
+    "tags": [
+      "Auto numbering",
+      "PDF",
+      "Excel log"
+    ],
+    "k": "transmittal document transmittal form construction submittal cover sheet aconex register"
+  },
+  {
+    "slug": "notice-tracker",
+    "name": "Notice Tracker",
+    "cat": "construction",
+    "tagline": "Contract notices and time-bar dates",
+    "title": "Notice Tracker — FIDIC notice and time bar tracker",
+    "instead": "contract spreadsheets",
+    "text": "Log every contract notice with its event date and clause. The tracker works out the time-bar date and shows what is overdue or due this week. FIDIC clauses built in.",
+    "tags": [
+      "FIDIC 1999 / 2017",
+      "Time bars",
+      "Excel export"
+    ],
+    "k": "fidic notice time bar claim 20.1 20.2 eot variation contract notice tracker register"
+  },
+  {
+    "slug": "title-block-reader",
+    "name": "Title Block Reader",
+    "cat": "construction",
+    "tagline": "A drawing register from your PDFs",
+    "title": "Title Block Reader — make a drawing register from PDFs",
+    "instead": "typing registers by hand",
+    "text": "Drop a folder of drawing PDFs. The reader finds the drawing number, revision, title, scale and date in each title block and builds a register you can check and export.",
+    "tags": [
+      "Drawing register",
+      "Revision",
+      "Excel export"
+    ],
+    "k": "drawing register title block extract drawing number revision pdf list document register",
+    "meta": "Build a drawing register from a folder of PDF drawings: number, title and revision read from the title block. Free."
+  },
+  {
+    "slug": "xer-viewer",
+    "name": "XER Viewer",
+    "cat": "construction",
+    "tagline": "Open Primavera P6 schedules free",
+    "title": "Free XER Viewer & DCMA Health Check for Primavera P6",
+    "instead": "Primavera P6 licence, ScheduleReader",
+    "text": "Open Primavera P6 .xer files free in your browser: Gantt chart, critical path and float, a DCMA 14-point style health check, and a compare of two schedule updates. Export to Excel. No licence, no sign-up, nothing uploaded.",
+    "tags": [
+      "Gantt and critical path",
+      "DCMA-style check",
+      "Compare updates"
+    ],
+    "k": "xer viewer primavera p6 reader open xer file online free gantt critical path float dcma 14 point schedule health check compare schedule update excel",
+    "meta": "Open Primavera P6 .xer files free: Gantt, critical path, float, DCMA 14-point check and update compare. Export to Excel. Nothing uploaded."
+  },
+  {
+    "slug": "link-page",
+    "name": "Link Page",
+    "cat": "marketing",
+    "tagline": "A free link-in-bio page",
+    "title": "Link Page — free link in bio page maker",
+    "instead": "Linktree Pro",
+    "text": "Make a link-in-bio page with your photo, links, WhatsApp and shop buttons. See it live as you type, then download one small file to put anywhere.",
+    "tags": [
+      "WhatsApp button",
+      "Themes",
+      "One HTML file"
+    ],
+    "k": "link in bio linktree alternative instagram tiktok bio link whatsapp page"
+  },
+  {
+    "slug": "github-profile",
+    "name": "GitHub Profile Check",
+    "cat": "marketing",
+    "tagline": "Score and fix your GitHub profile",
+    "title": "GitHub Profile Check: score and fix your profile free",
+    "instead": "paid profile reviews",
+    "text": "Type a GitHub username to get a score out of 100, a checklist with the biggest wins first, a review of your top projects, and a ready profile README. Public data only: no sign-in, no token.",
+    "tags": [
+      "Score /100",
+      "Checklist",
+      "README generator"
+    ],
+    "k": "github profile checker github profile readme generator optimize github profile review score recruiter portfolio",
+    "meta": "Score your GitHub profile, see what to fix, and make a profile README free. Works in your browser, no sign-up."
+  },
+  {
+    "slug": "thumbnail-check",
+    "name": "Thumbnail Check",
+    "cat": "creators",
+    "tagline": "See your thumbnail before you post",
+    "title": "Thumbnail Check — preview YouTube thumbnails",
+    "instead": "paid thumbnail testers",
+    "text": "See your thumbnail and title the way viewers will: home feed, search and suggested, on phone and desktop, light and dark. Size, shape and readability are checked too.",
+    "tags": [
+      "YouTube",
+      "Phone + desktop",
+      "Size check"
+    ],
+    "k": "youtube thumbnail preview test thumbnail tester title preview ctr",
+    "meta": "See your YouTube thumbnail next to real videos on phone and desktop before you post. Free, no sign-up."
+  },
+  {
+    "slug": "urdu-writer",
+    "name": "Urdu Writer",
+    "cat": "urdu",
+    "tagline": "Type Urdu in Nastaliq",
+    "title": "Urdu Writer — type Urdu Nastaliq online free",
+    "instead": "InPage",
+    "text": "Type Urdu in a proper Nastaliq font with a phonetic keyboard (press a for ا, b for ب). Set size, colour and background, then save a picture or print to PDF.",
+    "tags": [
+      "Nastaliq",
+      "Phonetic keyboard",
+      "PNG + PDF"
+    ],
+    "k": "urdu typing nastaliq inpage online urdu keyboard urdu poetry image jameel noori"
+  },
+  {
+    "slug": "roman-to-urdu",
+    "name": "Roman to Urdu",
+    "cat": "urdu",
+    "tagline": "Roman Urdu into Urdu script",
+    "title": "Roman to Urdu — convert Roman Urdu to Urdu script",
+    "instead": "manual retyping",
+    "text": "Paste Roman Urdu like \"aap kaise hain\" and get Urdu script. Common words come from a word list and the rest is spelled out letter by letter, so you can fix anything in place.",
+    "tags": [
+      "Word list + rules",
+      "Copy or open in Urdu Writer"
+    ],
+    "k": "roman urdu to urdu converter transliteration urdu script hinglish",
+    "meta": "Turn Roman Urdu into proper Urdu script instantly. Free, works on phone and PC, nothing uploaded."
+  },
+  {
+    "slug": "background-remover",
+    "name": "Background Remover",
+    "cat": "image",
+    "tagline": "Cut out people and products",
+    "title": "Background Remover — remove image background free",
+    "instead": "remove.bg",
+    "text": "Cut out people, products and pets in seconds with an AI that runs in your browser. Keep it see-through or put a clean colour behind it for Amazon, Daraz or Instagram.",
+    "tags": [
+      "AI",
+      "See-through PNG",
+      "Product photos"
+    ],
+    "k": "remove background remove bg transparent png cut out product photo amazon daraz",
+    "meta": "Remove photo backgrounds free with AI that runs in your browser. Transparent PNG or a clean colour, full resolution, no upload."
+  },
+  {
+    "slug": "image-upscaler",
+    "name": "Image Upscaler",
+    "cat": "ai",
+    "tagline": "Make small images sharp and large",
+    "title": "Image Upscaler — AI upscale images 2x free",
+    "instead": "Topaz Gigapixel",
+    "text": "Double the size of logos, old photos and screenshots with an AI model that adds real detail instead of blur. Compare before and after with a slider.",
+    "tags": [
+      "AI",
+      "2× size",
+      "Before / after"
+    ],
+    "k": "upscale image enhance photo increase resolution ai upscaler blurry logo"
+  },
+  {
+    "slug": "caption-maker",
+    "name": "Caption Maker",
+    "cat": "video",
+    "tagline": "Word-by-word captions for Shorts and Reels",
+    "title": "Free Auto Captions in Urdu, Hindi & English",
+    "instead": "Submagic, CapCut Pro",
+    "text": "Drop a video and get captions that light up word by word, in Urdu, Hindi, English or Arabic. Fix any word, pick a style, then save SRT or the video with captions burned in.",
+    "tags": [
+      "Whisper AI",
+      "Urdu + Hindi",
+      "Burn into video"
+    ],
+    "k": "auto captions subtitles srt urdu captions hindi reels shorts tiktok submagic capcut whisper",
+    "meta": "Free word-by-word captions in Urdu, Hindi, English or Arabic. Edit, style, then save SRT or burned-in video. No upload."
+  },
+  {
+    "slug": "video-squeeze",
+    "name": "Video Squeeze",
+    "cat": "video",
+    "tagline": "Make videos small enough to send",
+    "title": "Video Squeeze — compress video for WhatsApp free",
+    "instead": "paid compressors",
+    "text": "Shrink a video to fit WhatsApp or email, lower the resolution and cut the start or end. It all happens in your browser, so the video never leaves your device.",
+    "tags": [
+      "WhatsApp 16 MB",
+      "Trim",
+      "720p / 480p"
+    ],
+    "k": "compress video reduce video size whatsapp email mp4 trim video"
+  },
+  {
+    "slug": "office-to-pdf",
+    "name": "Office to PDF",
+    "cat": "pdf",
+    "tagline": "Word, Excel and pictures to PDF",
+    "title": "Office to PDF — convert Word and Excel to PDF free",
+    "instead": "paid converters",
+    "text": "Turn .docx, .xlsx, .csv, text files and pictures into a clean PDF without uploading them. Wide sheets go landscape by themselves.",
+    "tags": [
+      "Word",
+      "Excel",
+      "No upload"
+    ],
+    "k": "word to pdf excel to pdf docx to pdf xlsx to pdf csv convert"
+  },
+  {
+    "slug": "urdu-ocr",
+    "name": "Urdu OCR",
+    "cat": "urdu",
+    "tagline": "Copy Urdu text out of photos and scans",
+    "title": "Urdu OCR — copy Urdu text from images and PDFs",
+    "instead": "paid Urdu OCR",
+    "text": "Take a photo of a page or drop a scanned PDF and get text you can copy and edit. Reads Urdu, English, Arabic, Persian and Hindi, all on your device.",
+    "tags": [
+      "Urdu + English",
+      "Scanned PDF",
+      "Copy text"
+    ],
+    "k": "urdu ocr image to text urdu text from picture scanned pdf arabic ocr"
+  },
+  {
+    "slug": "merge-pdf",
+    "name": "Merge PDF",
+    "cat": "pdf",
+    "tagline": "Combine PDFs into one file",
+    "title": "Merge PDF online free — no upload, no sign-up",
+    "instead": "iLovePDF, Smallpdf, Adobe Acrobat",
+    "text": "Put several PDFs together in the order you want. No limit on files, no sign-up, and nothing is uploaded.",
+    "meta": "Merge PDF files online free: combine several PDFs into one in any order. No limits, no sign-up, files never leave your device.",
+    "tags": [
+      "Merge PDF"
+    ],
+    "k": "merge pdf combine pdf join pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "split-pdf",
+    "name": "Split PDF",
+    "cat": "pdf",
+    "tagline": "Split a PDF into several files",
+    "title": "Split PDF online free — no upload, no sign-up",
+    "instead": "iLovePDF, Smallpdf, Adobe Acrobat",
+    "text": "Every page as its own PDF, every few pages, or the exact ranges you choose. Downloaded together as one ZIP.",
+    "meta": "Split PDF free: one file per page, every N pages, or custom ranges like 1-3, 4-6. Download as a ZIP. Nothing uploaded.",
+    "tags": [
+      "Split PDF"
+    ],
+    "k": "split pdf separate pdf pages divide pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "compress-pdf",
+    "name": "Compress PDF",
+    "cat": "pdf",
+    "tagline": "Make a PDF smaller for email",
+    "title": "Compress PDF online free — no upload, no sign-up",
+    "instead": "iLovePDF, Smallpdf, Adobe Acrobat",
+    "text": "Shrink big scans so they fit in an email or WhatsApp. Choose strong, balanced or light compression and see how much you saved.",
+    "meta": "Compress PDF free: reduce PDF file size for email and WhatsApp with strong, balanced or light compression. Runs in your browser.",
+    "tags": [
+      "Compress PDF"
+    ],
+    "k": "compress pdf reduce pdf size shrink pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "rotate-pdf",
+    "name": "Rotate PDF",
+    "cat": "pdf",
+    "tagline": "Turn PDF pages the right way up",
+    "title": "Rotate PDF online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, iLovePDF",
+    "text": "Turn every page, or only the pages you click, by 90° or 180°, and save the PDF the right way up.",
+    "meta": "Rotate PDF pages free: turn all pages or only the ones you choose by 90 or 180 degrees, then save. No upload, no sign-up.",
+    "tags": [
+      "Rotate PDF"
+    ],
+    "k": "rotate pdf turn pdf pages",
+    "suite": "pdf"
+  },
+  {
+    "slug": "delete-pdf-pages",
+    "name": "Delete PDF Pages",
+    "cat": "pdf",
+    "tagline": "Remove pages from a PDF",
+    "title": "Delete PDF Pages online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, iLovePDF",
+    "text": "See every page, click the ones you do not need, and download the PDF without them.",
+    "meta": "Delete pages from a PDF free: click the pages to remove and download the rest. Works in your browser, nothing uploaded.",
+    "tags": [
+      "Delete PDF Pages"
+    ],
+    "k": "delete pdf pages remove pages from pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "extract-pdf-pages",
+    "name": "Extract PDF Pages",
+    "cat": "pdf",
+    "tagline": "Save chosen pages as a new PDF",
+    "title": "Extract PDF Pages online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, iLovePDF",
+    "text": "Pick the pages you want and save them as a new PDF, in page order.",
+    "meta": "Extract PDF pages free: choose pages and save them as a new PDF. Click thumbnails or type ranges like 2-5. No upload.",
+    "tags": [
+      "Extract PDF Pages"
+    ],
+    "k": "extract pdf pages select pages save",
+    "suite": "pdf"
+  },
+  {
+    "slug": "add-page-numbers",
+    "name": "Add Page Numbers",
+    "cat": "pdf",
+    "tagline": "Number the pages of a PDF",
+    "title": "Add Page Numbers online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, iLovePDF",
+    "text": "Write \"Page 1 of 9\", \"Page 1\" or just \"1\" on every page, in the corner you choose. Skip the cover if you like.",
+    "meta": "Add page numbers to PDF free: Page 1 of 9 style, any corner, start number and skip the cover page. Nothing uploaded.",
+    "tags": [
+      "Add Page Numbers"
+    ],
+    "k": "add page numbers to pdf number pdf pages",
+    "suite": "pdf"
+  },
+  {
+    "slug": "watermark-pdf",
+    "name": "Watermark PDF",
+    "cat": "pdf",
+    "tagline": "Stamp text like DRAFT on every page",
+    "title": "Watermark PDF online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, iLovePDF",
+    "text": "Stamp DRAFT, CONFIDENTIAL or your company name across every page, in any colour and transparency.",
+    "meta": "Watermark PDF free: add DRAFT, CONFIDENTIAL or any text diagonally or as a header or footer, with colour and opacity. No upload.",
+    "tags": [
+      "Watermark PDF"
+    ],
+    "k": "watermark pdf add text stamp draft confidential",
+    "suite": "pdf"
+  },
+  {
+    "slug": "jpg-to-pdf",
+    "name": "JPG to PDF",
+    "cat": "pdf",
+    "tagline": "Turn pictures into one PDF",
+    "title": "JPG to PDF online free — no upload, no sign-up",
+    "instead": "iLovePDF, Smallpdf, Adobe Acrobat",
+    "text": "Put photos, scans and screenshots into one PDF on A4 or Letter pages, in the order you choose.",
+    "meta": "JPG to PDF free: convert photos, scans and PNG images into one PDF on A4 or Letter. Reorder pictures, no upload, no sign-up.",
+    "tags": [
+      "JPG to PDF"
+    ],
+    "k": "jpg to pdf image to pdf png to pdf photo to pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "pdf-to-jpg",
+    "name": "PDF to JPG",
+    "cat": "pdf",
+    "tagline": "Save PDF pages as JPG pictures",
+    "title": "PDF to JPG online free — no upload, no sign-up",
+    "instead": "iLovePDF, Smallpdf, Adobe Acrobat",
+    "text": "Every page, or the pages you choose, saved as sharp JPG pictures at the quality you pick.",
+    "meta": "PDF to JPG free: turn PDF pages into high-quality JPG images at 100, 150 or 220 dpi. Download as a ZIP. Nothing uploaded.",
+    "tags": [
+      "PDF to JPG"
+    ],
+    "k": "pdf to jpg pdf to image convert pdf pages",
+    "suite": "pdf"
+  },
+  {
+    "slug": "pdf-to-png",
+    "name": "PDF to PNG",
+    "cat": "pdf",
+    "tagline": "Save PDF pages as PNG pictures",
+    "title": "PDF to PNG online free — no upload, no sign-up",
+    "instead": "iLovePDF, Adobe Acrobat",
+    "text": "Lossless PNG pictures of your PDF pages, ideal for drawings, diagrams and slides.",
+    "meta": "PDF to PNG free: convert PDF pages to lossless PNG images for drawings and slides. Choose quality and pages. No upload.",
+    "tags": [
+      "PDF to PNG"
+    ],
+    "k": "pdf to png convert pdf to image lossless",
+    "suite": "pdf"
+  },
+  {
+    "slug": "pdf-to-text",
+    "name": "PDF to Text",
+    "cat": "pdf",
+    "tagline": "Copy all the text out of a PDF",
+    "title": "PDF to Text online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, online converters",
+    "text": "Copy the text of every page into a plain .txt file, page by page, ready to edit or search.",
+    "meta": "PDF to text free: extract the text of every page into a .txt file in your browser. Nothing uploaded, no sign-up.",
+    "tags": [
+      "PDF to Text"
+    ],
+    "k": "pdf to text extract text from pdf pdf to txt",
+    "suite": "pdf"
+  },
+  {
+    "slug": "sign-pdf",
+    "name": "Sign PDF",
+    "cat": "pdf",
+    "tagline": "Draw or type your signature on a PDF",
+    "title": "Sign PDF online free — no upload, no sign-up",
+    "instead": "DocuSign, Adobe Acrobat Sign",
+    "text": "Draw your signature or type your name, then place it on the last page, the first page or every page, with today's date.",
+    "meta": "Sign PDF free: draw or type your signature and place it on any page with the date. No account and your document is never uploaded.",
+    "tags": [
+      "Sign PDF"
+    ],
+    "k": "sign pdf electronic signature e-sign pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "grayscale-pdf",
+    "name": "Grayscale PDF",
+    "cat": "pdf",
+    "tagline": "Turn a colour PDF black and white",
+    "title": "Grayscale PDF online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, online converters",
+    "text": "Make a grayscale copy of a colour PDF for cheaper printing or a cleaner look.",
+    "meta": "Grayscale PDF free: convert a colour PDF to black and white for printing. Choose quality, runs in your browser, no upload.",
+    "tags": [
+      "Grayscale PDF"
+    ],
+    "k": "grayscale pdf black and white pdf convert colour",
+    "suite": "pdf"
+  },
+  {
+    "slug": "crop-pdf",
+    "name": "Crop PDF",
+    "cat": "pdf",
+    "tagline": "Trim the margins of every page",
+    "title": "Crop PDF online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, iLovePDF",
+    "text": "Trim the same margin from every page in millimetres, for example to remove scanner edges.",
+    "meta": "Crop PDF free: trim margins from every page in millimetres to remove white space or scanner edges. Nothing uploaded.",
+    "tags": [
+      "Crop PDF"
+    ],
+    "k": "crop pdf trim pdf margins",
+    "suite": "pdf"
+  },
+  {
+    "slug": "repair-pdf",
+    "name": "Repair PDF",
+    "cat": "pdf",
+    "tagline": "Fix a damaged or corrupt PDF",
+    "title": "Repair PDF online free — no upload, no sign-up",
+    "instead": "iLovePDF, Smallpdf, Adobe Acrobat",
+    "text": "Rebuild a PDF that will not open, shows errors or lost its structure. If the structure is beyond saving, the readable pages are re-drawn into a clean new file.",
+    "meta": "Repair PDF free: fix a corrupt or damaged PDF that will not open. Rebuilds the file in your browser, nothing uploaded, no sign-up.",
+    "tags": [
+      "Repair PDF"
+    ],
+    "k": "repair pdf fix corrupt pdf damaged pdf recover",
+    "suite": "pdf"
+  },
+  {
+    "slug": "organize-pdf",
+    "name": "Organize PDF",
+    "cat": "pdf",
+    "tagline": "Drag pages into a new order",
+    "title": "Organize PDF online free — no upload, no sign-up",
+    "instead": "iLovePDF, Smallpdf, Adobe Acrobat",
+    "text": "See every page as a thumbnail and drag them into the order you want, then save a new PDF.",
+    "meta": "Organize PDF free: drag and drop pages to reorder a PDF, see thumbnails of every page. Works in your browser, nothing uploaded.",
+    "tags": [
+      "Organize PDF"
+    ],
+    "k": "organize pdf reorder pdf pages rearrange",
+    "suite": "pdf"
+  },
+  {
+    "slug": "resize-pdf",
+    "name": "Resize PDF",
+    "cat": "pdf",
+    "tagline": "Fit every page to A4, Letter or A3",
+    "title": "Resize PDF online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, Sejda",
+    "text": "Mixed page sizes from scans or many sources become one clean paper size, with each page scaled to fit and centred.",
+    "meta": "Resize PDF free: change page size to A4, US Letter, A3 or Legal and fit every page. In your browser, nothing uploaded, no watermark.",
+    "tags": [
+      "Resize PDF"
+    ],
+    "k": "resize pdf a4 change pdf page size letter",
+    "suite": "pdf"
+  },
+  {
+    "slug": "n-up-pdf",
+    "name": "N-up PDF",
+    "cat": "pdf",
+    "tagline": "Put 2 or 4 pages on one sheet",
+    "title": "N-up PDF online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat print dialog, Sejda",
+    "text": "Place 2 pages side by side or 4 in a grid on each sheet to save paper when printing or reviewing.",
+    "meta": "N-up PDF free: put 2 or 4 pages on one sheet (2-up, 4-up) to save paper. In your browser, nothing uploaded.",
+    "tags": [
+      "N-up PDF"
+    ],
+    "k": "n-up pdf 2 pages per sheet 4 up pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "reverse-pdf",
+    "name": "Reverse PDF",
+    "cat": "pdf",
+    "tagline": "Flip the page order, last to first",
+    "title": "Reverse PDF online free — no upload, no sign-up",
+    "instead": "iLovePDF, Sejda",
+    "text": "The last page becomes the first. Handy when a scanner fed a stack in the wrong order.",
+    "meta": "Reverse PDF free: flip the order of all pages, last page first. In your browser, nothing uploaded, no sign-up.",
+    "tags": [
+      "Reverse PDF"
+    ],
+    "k": "reverse pdf page order flip pdf",
+    "suite": "pdf"
+  },
+  {
+    "slug": "add-blank-page",
+    "name": "Add Blank Page",
+    "cat": "pdf",
+    "tagline": "Insert empty pages anywhere",
+    "title": "Add Blank Page online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, Sejda",
+    "text": "Insert empty pages at the start, the end, after a chosen page or after every page, for notes or double-sided printing.",
+    "meta": "Add blank page to PDF free: insert empty pages at the start, end, after any page or after every page. Nothing uploaded.",
+    "tags": [
+      "Add Blank Page"
+    ],
+    "k": "add blank page to pdf insert page",
+    "suite": "pdf"
+  },
+  {
+    "slug": "pdf-metadata",
+    "name": "Edit PDF Metadata",
+    "cat": "pdf",
+    "tagline": "Change title, author and keywords",
+    "title": "Edit PDF Metadata online free — no upload, no sign-up",
+    "instead": "Adobe Acrobat, PDF-XChange",
+    "text": "See and change the document properties that show in search results and viewers, for a clean file before you send it.",
+    "meta": "Edit PDF metadata free: change the title, author, subject and keywords of a PDF. In your browser, nothing uploaded.",
+    "tags": [
+      "Edit PDF Metadata"
+    ],
+    "k": "edit pdf metadata pdf properties title author",
+    "suite": "pdf"
+  }
 ]

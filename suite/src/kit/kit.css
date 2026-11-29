@@ -1,10 +1,10 @@
 /* Vynoriq suite: Glass Aurora look, same tokens as vynoriq.com/tools */
 :root {
-  --bg: #050414; --ink: #fff; --ink-2: #d6dcf5; --muted: #b0b8db; --faint: #8088b0;
+  --bg: #06070b; --ink: #fff; --ink-2: #d6dcf5; --muted: #b0b8db; --faint: #8088b0;
   --cyan: #3ff5ec; --violet: #a184ff; --rose: #ff6fb5; --amber: #ffc97a; --good: #3ee08f; --bad: #ff5d6c;
   --glass: linear-gradient(140deg, rgba(255,255,255,.10), rgba(255,255,255,.03) 60%);
   --line: rgba(255,255,255,.12); --line-2: rgba(255,255,255,.2); --panel: rgba(255,255,255,.04);
-  --display: 'Schibsted', 'Segoe UI', system-ui, sans-serif; --body: 'Atkinson', 'Segoe UI', system-ui, sans-serif;
+  --display: 'Bricolage Grotesque', 'Inter', 'Segoe UI', system-ui, sans-serif; --body: 'Inter', 'Segoe UI', system-ui, sans-serif;
   --urdu: 'Nastaliq', 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
   color-scheme: dark;
 }
@@ -35,9 +35,21 @@ button { cursor: pointer; }
 .k-nav a { color: var(--ink-2); text-decoration: none; padding: 6px 13px; border-radius: 999px; font-size: .88rem; font-weight: 600; }
 .k-nav a:hover { background: rgba(255,255,255,.07); color: #fff; }
 .k-main { padding: 30px 0 20px; }
-.k-hero { margin-bottom: 26px; }
-.k-hero h1 { font: 700 clamp(1.9rem, 3.6vw, 2.9rem)/1.06 var(--display); letter-spacing: -.03em; margin: 0 0 12px; text-wrap: balance;
-  background: linear-gradient(180deg, #fff 35%, #b8c6e8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.k-hero { margin-bottom: 30px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 32px; align-items: center; }
+.k-hero:not(:has(.k-art)) { grid-template-columns: 1fr; }
+.k-kick { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 5px 12px; border-radius: 999px; font-size: .78rem; font-weight: 600; color: #fff;
+  border: 1px solid rgba(63,245,236,.35); background: linear-gradient(90deg, rgba(63,245,236,.10), rgba(161,132,255,.10)); }
+.k-kick::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 4px rgba(62,224,143,.16); }
+.k-art { margin: 0; border-radius: 24px; overflow: hidden; box-shadow: 0 40px 90px -40px rgba(0,0,0,1), 0 0 80px -40px rgba(122,92,255,.6); animation: k-float 7s ease-in-out infinite; }
+.k-art { position: relative; border: 1px solid rgba(255,255,255,.14); }
+.k-art img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.k-art::after { content: ''; position: absolute; inset: 0; pointer-events: none;   /* blends the photo into the dark brand look */
+  background: linear-gradient(180deg, transparent 45%, rgba(6,5,26,.55)), linear-gradient(120deg, rgba(63,245,236,.10), transparent 40%, rgba(161,132,255,.14)); }
+@keyframes k-float { 50% { transform: translateY(-8px); } }
+@media (max-width: 860px) { .k-hero { grid-template-columns: 1fr; gap: 18px; } .k-art { max-width: 560px; } }
+@media (max-width: 560px) { .k-art { display: none; } }   /* on phones the tool itself comes first */
+@media (prefers-reduced-motion: reduce) { .k-art { animation: none; } }
+.k-hero h1 { font: 800 clamp(1.9rem, 3.6vw, 2.9rem)/1.04 var(--display); letter-spacing: -.035em; margin: 0 0 12px; text-wrap: balance; color: #fff; }
 .k-lead { color: var(--muted); font-size: 1.06rem; margin: 0; max-width: 70ch; }
 .k-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; padding: 22px 0 32px; margin-top: 30px; border-top: 1px solid var(--line); color: var(--faint); font-size: .85rem; }
 .k-foot span { display: inline-flex; align-items: center; gap: 7px; }
@@ -70,14 +82,14 @@ button { cursor: pointer; }
 .k-field label { font-size: .82rem; font-weight: 700; color: var(--muted); }
 .k-field small { color: var(--faint); font-size: .8rem; }
 .k-in, .k-field input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .k-field select, .k-field textarea {
-  width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(5,4,20,.6); font-size: .95rem; transition: border-color .12s, box-shadow .12s; }
+  width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(6,7,11,.6); font-size: .95rem; transition: border-color .12s, box-shadow .12s; }
 .k-field input:focus, .k-field select:focus, .k-field textarea:focus, .k-in:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(63,245,236,.15); }
-.k-field select option { background: #0d0b24; }
+.k-field select option { background: #0e1016; }
 .k-field textarea { resize: vertical; line-height: 1.5; }
 input[type=range] { accent-color: var(--cyan); width: 100%; }
 input[type=checkbox], input[type=radio] { accent-color: var(--cyan); width: 17px; height: 17px; }
 .k-check { display: flex; align-items: center; gap: 9px; font-size: .92rem; color: var(--ink-2); margin: 6px 0; cursor: pointer; }
-.k-seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 999px; background: rgba(5,4,20,.6); border: 1px solid var(--line); }
+.k-seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 999px; background: rgba(6,7,11,.6); border: 1px solid var(--line); }
 .k-seg button { border: 0; background: transparent; padding: 7px 13px; border-radius: 999px; color: var(--muted); font-weight: 700; font-size: .85rem; }
 .k-seg button[aria-pressed=true] { background: #fff; color: #0a0820; }
 
@@ -93,11 +105,11 @@ input[type=checkbox], input[type=radio] { accent-color: var(--cyan); width: 17px
 /* tables */
 .k-table-wrap { overflow: auto; border-radius: 14px; border: 1px solid var(--line); }
 .k-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-.k-table th { text-align: left; font-size: .78rem; color: var(--faint); font-weight: 700; padding: 10px 12px; background: rgba(5,4,20,.7); position: sticky; top: 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.k-table th { text-align: left; font-size: .78rem; color: var(--faint); font-weight: 700; padding: 10px 12px; background: rgba(6,7,11,.7); position: sticky; top: 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .k-table td { padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: middle; color: var(--ink-2); }
 .k-table td input { width: 100%; min-width: 90px; padding: 6px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; }
 .k-table td input:hover { border-color: var(--line); }
-.k-table td input:focus { outline: none; border-color: var(--cyan); background: rgba(5,4,20,.6); }
+.k-table td input:focus { outline: none; border-color: var(--cyan); background: rgba(6,7,11,.6); }
 .k-pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .76rem; font-weight: 700; white-space: nowrap; }
 .k-pill.good { background: rgba(62,224,143,.14); color: #7ff0b8; } .k-pill.warn { background: rgba(255,201,122,.14); color: var(--amber); }
 .k-pill.bad { background: rgba(255,93,108,.15); color: #ff9aa4; } .k-pill.info { background: rgba(63,245,236,.12); color: var(--cyan); }
@@ -123,3 +135,13 @@ input[type=checkbox], input[type=radio] { accent-color: var(--cyan); width: 17px
 .k-prog-fill { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--cyan), var(--violet)); transition: width .3s; }
 .k-prog small { color: var(--muted); font-size: .84rem; }
 .k-note { padding: 10px 14px; border-radius: 12px; background: rgba(255,201,122,.08); border: 1px solid rgba(255,201,122,.28); color: #ffd9a3; font-size: .86rem; }
+
+.k-brand .k-ico { filter: drop-shadow(0 6px 10px rgba(0,0,0,.6)); }   /* premium tool icon (29 Nov) */
+
+.k-icow { position: relative; display: inline-block; line-height: 0; flex: none; }
+.k-vb { position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; padding: 2px; border-radius: 50%; background: #0b0a1f; box-shadow: 0 0 0 1.5px rgba(255,255,255,.14), 0 0 8px rgba(63,245,236,.35); }
+
+.k-safe { display: inline-flex; align-items: center; gap: 7px; font-size: .84rem; color: #9ea3bd; }
+.k-safe svg { color: #3ee08f; }
+@media (max-width: 640px) { .k-safe { display: none; } }
+

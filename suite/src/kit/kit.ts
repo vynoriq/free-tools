@@ -45,17 +45,19 @@ export interface ToolMeta { name: string; tagline: string; slug: string; rtl?: b
 /** Page frame: back link, logo and name, a hero, the tool body, and the footer. */
 export function shell(meta: ToolMeta, hero: { title: string; lead: string } | null, ...body: Kid[]): HTMLElement {
   const back = h('a', { class: 'k-back', href: '../', 'aria-label': 'Back to all tools' }, icon('back', 18), h('span', { class: 'k-back-t' }, 'All tools'));
-  const brand = h('a', { class: 'k-brand', href: './' }, h('img', { src: './logo.svg?v=1', width: 40, height: 40, alt: '' }),
+  const brand = h('a', { class: 'k-brand', href: './' }, h('span', { class: 'k-icow' }, on(h('img', { src: './icon.webp?v=3', width: 40, height: 40, alt: '', class: 'k-ico' }), 'error', (e) => { const i = e.target as HTMLImageElement; if (!i.src.includes('logo.svg')) i.src = './logo.svg?v=1'; })),
     h('span', {}, h('b', {}, meta.name), h('small', {}, meta.tagline)));
   return h('div', { class: 'k-page' },
+    // 29 Nov: the full site menu bar and footer are added around every tool page by assemble.py,
+    // so the page keeps only the tool's own bar here (back link, icon, name + a "files stay private" note).
     h('header', { class: 'k-top' }, h('div', { class: 'k-top-l' }, back, brand),
-      h('nav', { class: 'k-nav', 'aria-label': 'Vynoriq' }, h('a', { href: '/' }, 'Vynoriq'), h('a', { href: '/academy/' }, 'Academy'))),
+      h('span', { class: 'k-safe' }, icon('lock', 15), 'Files never leave your device')),
     h('main', { class: 'k-main' },
-      hero ? h('section', { class: 'k-hero' }, h('h1', {}, hero.title), h('p', { class: 'k-lead' }, hero.lead)) : null,
-      ...body),
-    h('footer', { class: 'k-foot' },
-      h('span', {}, icon('lock', 15), 'Runs in your browser. Your files are never uploaded.'),
-      h('span', {}, 'Made with ', h('a', { href: '../' }, 'Vynoriq Tools'), ' · free and open source (MIT)')));
+      hero ? h('section', { class: 'k-hero' },
+        h('div', { class: 'k-hero-t' }, h('span', { class: 'k-kick' }, 'Free · No sign-up · Runs in your browser'), h('h1', {}, hero.title), h('p', { class: 'k-lead' }, hero.lead)),
+        // the tool's photo (brand/photos via make_brand.py); hidden if the file is missing
+        h('figure', { class: 'k-art', 'aria-hidden': 'true' }, on(h('img', { src: './shot.webp?v=3', alt: '', width: 1280, height: 720, decoding: 'async' }), 'error', (e) => ((e.target as HTMLElement).parentElement!.remove())))) : null,
+      ...body));
 }
 
 export function mount(el: HTMLElement) {

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f0d2e"/><stop offset="1" stop-color="#090820"/></linearGradient>
+<radialGradient id="gl" cx=".78" cy=".18" r=".6"><stop offset="0" stop-color="#36e2d4" stop-opacity=".34"/><stop offset="1" stop-color="#36e2d4" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl2" cx=".1" cy="1" r=".6"><stop offset="0" stop-color="#7a5cff" stop-opacity=".28"/><stop offset="1" stop-color="#7a5cff" stop-opacity="0"/></radialGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#36e2d4"/><stop offset="1" stop-color="#7a5cff"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity=".06"/></pattern>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+.ln{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lf{fill:none;stroke:#fff;stroke-opacity:.22;stroke-width:1.5;stroke-linecap:round}
+.ax{fill:none;stroke:url(#ac);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gp{fill:#fff;fill-opacity:.06;stroke:#fff;stroke-opacity:.35;stroke-width:1.5}
+.sf{fill:#fff;fill-opacity:.9}
+.t{font:600 13px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.85}
+.ts{font:600 10px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.55;letter-spacing:.08em}
+.sp{transform-origin:320px 178px;animation:pu 2.4s ease-in-out infinite}@keyframes pu{50%{transform:scale(1.18) rotate(20deg)}}.n1,.n2{animation:bl 1.4s ease-in-out infinite}@keyframes bl{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="640" height="360" rx="24" fill="url(#bg)"/>
+<rect width="640" height="360" rx="24" fill="url(#grid)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl2)"/>
+
+<path class="lf" d="M250 90V60M250 270V300M210 130H180M430 130H460"/><path class="lf" d="M278 90V60M278 270V300M210 156H180M430 156H460"/><path class="lf" d="M306 90V60M306 270V300M210 182H180M430 182H460"/><path class="lf" d="M334 90V60M334 270V300M210 208H180M430 208H460"/><path class="lf" d="M362 90V60M362 270V300M210 234H180M430 234H460"/><path class="lf" d="M390 90V60M390 270V300M210 260H180M430 260H460"/>
+<rect x="210" y="90" width="220" height="180" rx="22" fill="#14123a" stroke="url(#ac)" stroke-width="3"/>
+<rect x="250" y="126" width="140" height="108" rx="14" fill="url(#ac)" fill-opacity=".25"/>
+<path class="sp" d="M320 140c3 26 12 34 38 38-26 4-35 12-38 38-3-26-12-34-38-38 26-4 35-12 38-38z" fill="#fff"/>
+<circle cx="120" cy="110" r="6" fill="#36e2d4" class="n1"/><circle cx="540" cy="250" r="6" fill="#7a5cff" class="n2"/>
+<path class="lf" d="M126 110H180M460 250H534" stroke-dasharray="4 5"/>
+<rect x=".75" y=".75" width="638.5" height="358.5" rx="23.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/>
+</svg>

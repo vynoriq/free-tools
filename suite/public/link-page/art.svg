@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f0d2e"/><stop offset="1" stop-color="#090820"/></linearGradient>
+<radialGradient id="gl" cx=".78" cy=".18" r=".6"><stop offset="0" stop-color="#2bb8f5" stop-opacity=".34"/><stop offset="1" stop-color="#2bb8f5" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl2" cx=".1" cy="1" r=".6"><stop offset="0" stop-color="#1384d8" stop-opacity=".28"/><stop offset="1" stop-color="#1384d8" stop-opacity="0"/></radialGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2bb8f5"/><stop offset="1" stop-color="#1384d8"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity=".06"/></pattern>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+.ln{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lf{fill:none;stroke:#fff;stroke-opacity:.22;stroke-width:1.5;stroke-linecap:round}
+.ax{fill:none;stroke:url(#ac);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gp{fill:#fff;fill-opacity:.06;stroke:#fff;stroke-opacity:.35;stroke-width:1.5}
+.sf{fill:#fff;fill-opacity:.9}
+.t{font:600 13px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.85}
+.ts{font:600 10px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.55;letter-spacing:.08em}
+.h{transform-origin:520px 130px;animation:hb 1.2s ease-in-out infinite}@keyframes hb{50%{transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="640" height="360" rx="24" fill="url(#bg)"/>
+<rect width="640" height="360" rx="24" fill="url(#grid)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl2)"/>
+
+<rect x="240" y="40" width="160" height="290" rx="26" fill="#0b0a24" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>
+<circle cx="320" cy="104" r="28" fill="url(#ac)"/><rect x="262" y="150" width="116" height="26" rx="13" fill="url(#ac)" fill-opacity="1"/><rect x="262" y="186" width="116" height="26" rx="13" fill="#25d366" fill-opacity="1"/><rect x="262" y="222" width="116" height="26" rx="13" fill="#fff" fill-opacity="0.15"/><rect x="262" y="258" width="116" height="26" rx="13" fill="#fff" fill-opacity="0.15"/>
+<path d="M110 160l60-24v90l-60-24z" fill="#fff" fill-opacity=".85"/><path d="M90 170h20v32H90z" fill="#fff" fill-opacity=".5"/>
+<path d="M190 152a40 40 0 0 1 0 56M208 136a64 64 0 0 1 0 88" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+<g class="h"><path d="M520 110c-10-16-34-12-34 8 0 18 34 36 34 36s34-18 34-36c0-20-24-24-34-8z" fill="#ff5470"/></g>
+<text class="t" x="470" y="200">+1.2k</text>
+<rect x=".75" y=".75" width="638.5" height="358.5" rx="23.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/>
+</svg>

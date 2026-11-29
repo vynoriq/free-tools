@@ -1,6 +1,6 @@
 .ru-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
 .ru-grid .k-card { margin: 0 !important; display: grid; grid-template-rows: auto 1fr auto; gap: 10px; }
-.ru-in, .ru-out { width: 100%; min-height: 280px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(5,4,20,.6); resize: vertical; }
+.ru-in, .ru-out { width: 100%; min-height: 280px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(6,7,11,.6); resize: vertical; }
 .ru-in { font: 17px/1.6 var(--body); }
 .ru-out { font: 26px/2.2 var(--urdu); }
 .ru-in:focus, .ru-out:focus { outline: none; border-color: var(--cyan); }

@@ -216,7 +216,7 @@ describe('editing and stamps', () => {
       mk({ kind: 'length', pts: [[100, 100], [400, 100]] }),
       mk({ id: 'a', n: 2, kind: 'area', pts: [[10, 10], [200, 10], [200, 90]] }),
       mk({ id: 'c', n: 3, kind: 'count', pts: [[50, 50], [60, 70]] }),
-      mk({ id: 's', n: 4, kind: 'stamp', pts: [[600, 300]], text: 'APPROVED AS NOTED\n2026-11-27 · Asad' }),
+      mk({ id: 's', n: 4, kind: 'stamp', pts: [[600, 300]], text: 'APPROVED AS NOTED\n2026-11-27 · DEMO' }),
     ];
     const out = await exportMarkedPdf(src, p);
     expect((await PDFDocument.load(out)).getPageCount()).toBe(2);

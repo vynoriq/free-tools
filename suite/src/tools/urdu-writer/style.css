@@ -1,5 +1,5 @@
 .uw-grid { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
-.uw-area { width: 100%; min-height: 170px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(5,4,20,.6); font: 26px/2.1 var(--urdu); resize: vertical; }
+.uw-area { width: 100%; min-height: 170px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(6,7,11,.6); font: 26px/2.1 var(--urdu); resize: vertical; }
 .uw-area:focus { outline: none; border-color: var(--cyan); }
 .uw-h2 { margin-top: 18px !important; padding-top: 14px; border-top: 1px solid var(--line); }
 .uw-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 5px; margin-top: 6px; }

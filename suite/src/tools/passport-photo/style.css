@@ -5,7 +5,7 @@
 .pp-frame:active { cursor: grabbing; }
 .pp-canvas { display: block; }
 .pp-guide { position: absolute; inset: 0; pointer-events: none; }
-.pp-oval { position: absolute; left: 22%; right: 22%; top: 12%; bottom: 20%; border: 2px dashed rgba(63,245,236,.9); border-radius: 50% 50% 46% 46%; box-shadow: 0 0 0 999px rgba(5,4,20,.18); }
+.pp-oval { position: absolute; left: 22%; right: 22%; top: 12%; bottom: 20%; border: 2px dashed rgba(63,245,236,.9); border-radius: 50% 50% 46% 46%; box-shadow: 0 0 0 999px rgba(6,7,11,.18); }
 .pp-top, .pp-chin { position: absolute; left: 8%; right: 8%; height: 0; border-top: 1.5px solid rgba(161,132,255,.95); }
 .pp-top { top: 10%; } .pp-chin { top: 80%; }
 .pp-acts { display: grid; gap: 8px; margin: 8px 0 14px; }

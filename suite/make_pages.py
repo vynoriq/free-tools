@@ -11,7 +11,7 @@ E = html.escape
 
 def page(t):
     url = f"https://vynoriq.com/tools/{t['slug']}/"
-    desc = t['text']
+    desc = t.get('meta', t['text'])   # short Google description when the long text is over ~160 chars
     ld = [
         {'@context': 'https://schema.org', '@type': 'SoftwareApplication', 'name': 'Vynoriq ' + t['name'], 'url': url, 'description': desc,
          'applicationCategory': 'BusinessApplication' if t['cat'] == 'construction' else 'MultimediaApplication',
@@ -31,7 +31,7 @@ def page(t):
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{E(t['title'])} | Vynoriq</title>
   <meta name="description" content="{E(desc)}" />
-  <meta name="theme-color" content="#050414" />
+  <meta name="theme-color" content="#06070b" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="{url}" />
   <link rel="icon" href="./logo.svg?v=1" type="image/svg+xml" />
@@ -43,6 +43,7 @@ def page(t):
   <meta property="og:image" content="https://vynoriq.com/tools/{t['slug']}/og.png" />
   <meta name="twitter:card" content="summary_large_image" />
   {lds}
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" />
 </head>
 <body>
   <div id="app"><main style="max-width:760px;margin:12vh auto;padding:0 20px;font-family:system-ui,sans-serif;color:#d6dcf5"><h1 style="font-size:28px;color:#fff">{E(t['title'])}</h1><p>{E(desc)}</p><p><a href="../" style="color:#3ff5ec">All free Vynoriq tools</a></p><noscript><p>Please turn on JavaScript to use this tool.</p></noscript></main></div>

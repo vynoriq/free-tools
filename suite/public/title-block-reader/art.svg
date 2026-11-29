@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f0d2e"/><stop offset="1" stop-color="#090820"/></linearGradient>
+<radialGradient id="gl" cx=".78" cy=".18" r=".6"><stop offset="0" stop-color="#4f7dff" stop-opacity=".34"/><stop offset="1" stop-color="#4f7dff" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl2" cx=".1" cy="1" r=".6"><stop offset="0" stop-color="#2b4fe0" stop-opacity=".28"/><stop offset="1" stop-color="#2b4fe0" stop-opacity="0"/></radialGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f7dff"/><stop offset="1" stop-color="#2b4fe0"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity=".06"/></pattern>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+.ln{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lf{fill:none;stroke:#fff;stroke-opacity:.22;stroke-width:1.5;stroke-linecap:round}
+.ax{fill:none;stroke:url(#ac);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gp{fill:#fff;fill-opacity:.06;stroke:#fff;stroke-opacity:.35;stroke-width:1.5}
+.sf{fill:#fff;fill-opacity:.9}
+.t{font:600 13px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.85}
+.ts{font:600 10px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.55;letter-spacing:.08em}
+.cloud{stroke-dasharray:900;animation:dr 3.2s ease-out .3s both}@keyframes dr{from{stroke-dashoffset:900}to{stroke-dashoffset:0}}.tag{animation:pop .5s cubic-bezier(.34,1.56,.64,1) 2.6s both;transform-origin:502px 117px}@keyframes pop{from{transform:scale(0)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="640" height="360" rx="24" fill="url(#bg)"/>
+<rect width="640" height="360" rx="24" fill="url(#grid)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl2)"/>
+
+<rect x="70" y="44" width="500" height="272" rx="10" fill="#fff" fill-opacity=".05" stroke="#fff" stroke-opacity=".35" stroke-width="1.5"/>
+<rect x="84" y="58" width="472" height="244" rx="4" class="lf"/>
+<path d="M120 92H300V200H120z" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5"/>
+<path d="M300 92H500V270H300M120 200V270H300" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5"/>
+<path class="lf" d="M210 200a36 36 0 0 1 36 -36"/><path class="ln" d="M210 200V164"/>
+<path class="lf" d="M120 80H300M120 76V84M300 76V84"/><text class="ts" x="190" y="74">6 000</text>
+<rect x="420" y="250" width="132" height="44" rx="3" fill="#0b0a24" stroke="#fff" stroke-opacity=".35"/>
+<path class="lf" d="M420 266H552M486 266V294"/><text class="ts" x="428" y="261">DEMO-A-1001</text><text class="ts" x="428" y="284">REV C02</text>
+<path class="cloud" d="M330 120 a11 11 0 0 1 22 0a11 11 0 0 1 22 0a11 11 0 0 1 22 0a11 11 0 0 1 22 0a11 11 0 0 1 22 0a11 11 0 0 1 22 0 a11 11 0 0 1 0 22 a11 11 0 0 1 0 22 a11 11 0 0 1 0 22 a11 11 0 0 1 -22 0a11 11 0 0 1 -22 0a11 11 0 0 1 -22 0a11 11 0 0 1 -22 0a11 11 0 0 1 -22 0a11 11 0 0 1 -22 0 a11 11 0 0 1 0 -22 a11 11 0 0 1 0 -22 a11 11 0 0 1 0 -22z" fill="#ff5470" fill-opacity=".06" stroke="#ff5470" stroke-width="2.5" stroke-linejoin="round"/>
+<g class="tag"><rect x="470" y="104" width="64" height="26" rx="13" fill="#ff5470"/><text x="487" y="121" style="font:700 12px Inter,Arial,sans-serif;fill:#fff">REV 2</text></g>
+<rect x="320" y="214" width="92" height="32" rx="8" fill="url(#ac)" fill-opacity=".9"/><text x="334" y="235" style="font:700 13px Inter,Arial,sans-serif;fill:#06051a">6.84 m²</text>
+<rect x=".75" y=".75" width="638.5" height="358.5" rx="23.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/>
+</svg>

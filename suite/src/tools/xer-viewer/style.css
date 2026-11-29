@@ -26,14 +26,14 @@
 
 .xv-scroll { position: relative; height: min(68vh, 760px); overflow: auto; border-radius: 14px; border: 1px solid var(--line); background: rgba(3,4,16,.55); overscroll-behavior: contain; }
 .xv-grid { position: relative; min-width: 100%; }
-.xv-head { position: sticky; top: 0; z-index: 4; height: 46px; background: #0b0b22; border-bottom: 1px solid var(--line-2); }
-.xv-hcells { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; height: 46px; background: #0d0d27; border-right: 1px solid var(--line-2); font-size: .76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.xv-head { position: sticky; top: 0; z-index: 4; height: 46px; background: #10121a; border-bottom: 1px solid var(--line-2); }
+.xv-hcells { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; height: 46px; background: #12141c; border-right: 1px solid var(--line-2); font-size: .76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .xv-mon { position: absolute; top: 0; height: 46px; display: flex; align-items: center; padding-left: 6px; border-left: 1px solid rgba(255,255,255,.08); font-size: .74rem; color: var(--faint); font-weight: 700; white-space: nowrap; overflow: hidden; }
 .xv-layer { position: absolute; inset: 0; }
 .xv-row { position: absolute; left: 0; height: 30px; border-bottom: 1px solid rgba(255,255,255,.04); cursor: pointer; }
 .xv-row:hover .xv-cells, .xv-row.sel .xv-cells { background: #17173c; }
 .xv-row.sel { background: rgba(63,245,236,.05); }
-.xv-cells { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; height: 30px; background: #0a0a1f; border-right: 1px solid var(--line-2); font-size: .84rem; }
+.xv-cells { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; height: 30px; background: #0c0e14; border-right: 1px solid var(--line-2); font-size: .84rem; }
 .xv-cells span, .xv-hcells span { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-id { width: 112px; flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .c-name { flex: 1; }

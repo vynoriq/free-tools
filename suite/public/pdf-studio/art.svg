@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f0d2e"/><stop offset="1" stop-color="#090820"/></linearGradient>
+<radialGradient id="gl" cx=".78" cy=".18" r=".6"><stop offset="0" stop-color="#ff5470" stop-opacity=".34"/><stop offset="1" stop-color="#ff5470" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl2" cx=".1" cy="1" r=".6"><stop offset="0" stop-color="#d92650" stop-opacity=".28"/><stop offset="1" stop-color="#d92650" stop-opacity="0"/></radialGradient>
+<linearGradient id="ac" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5470"/><stop offset="1" stop-color="#d92650"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#fff" stroke-opacity=".06"/></pattern>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<style>
+.ln{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lf{fill:none;stroke:#fff;stroke-opacity:.22;stroke-width:1.5;stroke-linecap:round}
+.ax{fill:none;stroke:url(#ac);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.gp{fill:#fff;fill-opacity:.06;stroke:#fff;stroke-opacity:.35;stroke-width:1.5}
+.sf{fill:#fff;fill-opacity:.9}
+.t{font:600 13px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.85}
+.ts{font:600 10px Inter,Segoe UI,Arial,sans-serif;fill:#fff;fill-opacity:.55;letter-spacing:.08em}
+.l{animation:ml 3s ease-in-out infinite alternate}.r{animation:mr 3s ease-in-out infinite alternate}@keyframes ml{to{transform:translate(18px,-4px)}}@keyframes mr{to{transform:translate(-12px,4px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="640" height="360" rx="24" fill="url(#bg)"/>
+<rect width="640" height="360" rx="24" fill="url(#grid)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl)"/>
+<rect width="640" height="360" rx="24" fill="url(#gl2)"/>
+
+<g class="l"><g transform="rotate(-10 130 170)"><rect x="70" y="90" width="120" height="160" rx="10" fill="#14123a" stroke="#fff" stroke-opacity=".35"/><rect x="84" y="106" width="40" height="16" rx="4" fill="#ff5470"/><text x="90" y="118" style="font:800 10px Inter,Arial,sans-serif;fill:#fff">PDF</text><path class="lf" d="M84 142H170"/><path class="lf" d="M84 158H146"/><path class="lf" d="M84 174H170"/><path class="lf" d="M84 190H146"/><path class="lf" d="M84 206H170"/><path class="lf" d="M84 222H146"/></g></g><g class="r"><g transform="rotate(8 250 160)"><rect x="190" y="80" width="120" height="160" rx="10" fill="#14123a" stroke="#fff" stroke-opacity=".35"/><rect x="204" y="96" width="40" height="16" rx="4" fill="#ff5470"/><text x="210" y="108" style="font:800 10px Inter,Arial,sans-serif;fill:#fff">PDF</text><path class="lf" d="M204 132H290"/><path class="lf" d="M204 148H266"/><path class="lf" d="M204 164H290"/><path class="lf" d="M204 180H266"/><path class="lf" d="M204 196H290"/><path class="lf" d="M204 212H266"/></g></g>
+<path class="ax" d="M340 180h70M396 166l14 14-14 14"/>
+<rect x="440" y="60" width="140" height="190" rx="12" fill="#14123a" stroke="url(#ac)" stroke-width="2.5"/>
+<rect x="454" y="74" width="112" height="70" rx="6" fill="url(#ac)" fill-opacity=".3"/><path class="lf" d="M456 160H556"/><path class="lf" d="M456 174H526"/><path class="lf" d="M456 188H556"/><path class="lf" d="M456 202H526"/><path class="lf" d="M456 216H556"/><path class="lf" d="M456 230H526"/>
+<rect x="488" y="262" width="44" height="20" rx="10" fill="#3ee08f"/><text x="496" y="276" style="font:700 10px Inter,Arial,sans-serif;fill:#06051a">−62%</text>
+<rect x=".75" y=".75" width="638.5" height="358.5" rx="23.25" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="1.5"/>
+</svg>

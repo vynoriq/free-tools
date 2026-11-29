@@ -2,6 +2,7 @@ import { btn, download, dropZone, field, h, icon, loadImage, mount, on, pickFile
 import { openPdf, renderTo, type PDFDocumentProxy } from '../../kit/pdf';
 import { buildPdf, moveItem, parseRanges, pdfFromJpegs, rotateBy, sniffKind, type BuildOptions, type PageRef, type Source } from './core';
 import './style.css';
+import { pdfToolsGrid } from '../pdf-kit/catalog';
 
 const META = { name: 'PDF Studio', tagline: 'Merge, split, rotate and compress PDFs', slug: 'pdf-studio' };
 
@@ -239,7 +240,7 @@ function render() {
         ...[['Merge', 'Join PDFs and pictures into one file.'], ['Reorder and rotate', 'Drag pages, turn them, take some out.'], ['Split', 'Save chosen pages, or every page on its own.'],
           ['Page numbers', 'Add "Page 1 of 9" to every page.'], ['Watermark', 'Stamp DRAFT or CONFIDENTIAL across pages.'], ['Smaller file', 'Shrink big scans for email and WhatsApp.']]
           .map(([t, d]) => h('li', {}, icon('check', 17), h('span', {}, h('b', {}, t!), d!)))));
-  mount(shell(META, { title: 'Merge, split and tidy PDFs, right in your browser.', lead: 'Combine PDFs and photos, put pages in order, rotate or remove them, add page numbers or a watermark, and shrink big files. Free instead of Adobe Acrobat or iLovePDF Premium, and nothing is uploaded.' }, body, busyEl));
+  mount(shell(META, { title: 'Merge, split and tidy PDFs, right in your browser.', lead: 'Combine PDFs and photos, put pages in order, rotate or remove them, add page numbers or a watermark, and shrink big files. Free instead of Adobe Acrobat or iLovePDF Premium, and nothing is uploaded.' }, body, busyEl, pdfToolsGrid('pdf-studio', 'More PDF tools: all free')));
 }
 
 render();

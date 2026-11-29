@@ -6,7 +6,7 @@
 .cm-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .cm-lines { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; max-height: 420px; overflow: auto; }
 .cm-lines li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
-.cm-lines input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(5,4,20,.6); }
+.cm-lines input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(6,7,11,.6); }
 .cm-lines input[dir=rtl] { font: 18px/1.9 var(--urdu); }
 .cm-time { border: 0; background: var(--panel); color: var(--cyan); border-radius: 8px; padding: 6px 8px; font: 700 .78rem var(--body); }
 @media (max-width: 860px) { .k-grid2 > section.k-card { order: -1; } }

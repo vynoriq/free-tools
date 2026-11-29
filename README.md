@@ -15,7 +15,7 @@ No account. No upload. No watermark. Works on phone and PC.
 
 Paid apps charge a monthly fee for jobs your own computer can do. Every tool here runs **entirely in your browser** — your PDFs, photos, videos and schedules never leave your device. The code is open, so anyone can check that.
 
-## The tools (21 live)
+## The tools (43 live)
 
 ### Construction and engineering
 | Tool | What it does | Free instead of |
@@ -32,6 +32,34 @@ Paid apps charge a monthly fee for jobs your own computer can do. Every tool her
 |---|---|---|
 | [PDF Studio](https://vynoriq.com/tools/pdf-studio/) | Merge, split, rotate, number, watermark and compress PDFs | Adobe Acrobat, iLovePDF Premium |
 | [Office to PDF](https://vynoriq.com/tools/office-to-pdf/) | Word, Excel and pictures to PDF | paid converters |
+
+### One-job PDF tools (22)
+All free: no paid plan, no sign-up, no watermark, no file limits. Every tool runs in the browser with pdf-lib and pdf.js, so files never leave your device. Code: [`suite/src/tools/pdf-kit/`](suite/src/tools/pdf-kit) (one shared engine + UI, with Vitest tests).
+
+| Tool | What it does | Free instead of |
+|---|---|---|
+| [Merge PDF](https://vynoriq.com/tools/merge-pdf/) | Combine PDFs into one file | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Split PDF](https://vynoriq.com/tools/split-pdf/) | Split a PDF into several files | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Compress PDF](https://vynoriq.com/tools/compress-pdf/) | Make a PDF smaller for email | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Rotate PDF](https://vynoriq.com/tools/rotate-pdf/) | Turn PDF pages the right way up | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Delete PDF Pages](https://vynoriq.com/tools/delete-pdf-pages/) | Remove pages from a PDF | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Extract PDF Pages](https://vynoriq.com/tools/extract-pdf-pages/) | Save chosen pages as a new PDF | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Add Page Numbers](https://vynoriq.com/tools/add-page-numbers/) | Number the pages of a PDF | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Watermark PDF](https://vynoriq.com/tools/watermark-pdf/) | Stamp text like DRAFT on every page | iLovePDF, Smallpdf, Adobe Acrobat |
+| [JPG to PDF](https://vynoriq.com/tools/jpg-to-pdf/) | Turn pictures into one PDF | iLovePDF, Smallpdf, Adobe Acrobat |
+| [PDF to JPG](https://vynoriq.com/tools/pdf-to-jpg/) | Save PDF pages as JPG pictures | iLovePDF, Smallpdf, Adobe Acrobat |
+| [PDF to PNG](https://vynoriq.com/tools/pdf-to-png/) | Save PDF pages as PNG pictures | iLovePDF, Smallpdf, Adobe Acrobat |
+| [PDF to Text](https://vynoriq.com/tools/pdf-to-text/) | Copy all the text out of a PDF | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Sign PDF](https://vynoriq.com/tools/sign-pdf/) | Draw or type your signature on a PDF | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Grayscale PDF](https://vynoriq.com/tools/grayscale-pdf/) | Turn a colour PDF black and white | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Crop PDF](https://vynoriq.com/tools/crop-pdf/) | Trim the margins of every page | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Repair PDF](https://vynoriq.com/tools/repair-pdf/) | Fix a damaged or corrupt PDF | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Organize PDF](https://vynoriq.com/tools/organize-pdf/) | Drag pages into a new order | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Resize PDF](https://vynoriq.com/tools/resize-pdf/) | Fit every page to A4, Letter or A3 | iLovePDF, Smallpdf, Adobe Acrobat |
+| [N-up PDF](https://vynoriq.com/tools/n-up-pdf/) | Put 2 or 4 pages on one sheet | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Reverse PDF](https://vynoriq.com/tools/reverse-pdf/) | Flip the page order, last to first | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Add Blank Page](https://vynoriq.com/tools/add-blank-page/) | Insert empty pages anywhere | iLovePDF, Smallpdf, Adobe Acrobat |
+| [Edit PDF Metadata](https://vynoriq.com/tools/pdf-metadata/) | Change title, author and keywords | iLovePDF, Smallpdf, Adobe Acrobat |
 
 ### Images and design
 | Tool | What it does | Free instead of |
@@ -64,7 +92,7 @@ Paid apps charge a monthly fee for jobs your own computer can do. Every tool her
 
 | Folder | What it is | Stack |
 |---|---|---|
-| [`suite/`](suite) | 17 tools in one Vite multi-page project (`tools.json` lists them) | TypeScript, Vite, Vitest, pdf-lib, pdf.js, transformers.js |
+| [`suite/`](suite) | 39 tools in one Vite multi-page project (`tools.json` lists them) | TypeScript, Vite, Vitest, pdf-lib, pdf.js, transformers.js |
 | [`redline/`](redline) | PlanMark — PDF markup and take-off | TypeScript, Vite, pdf.js, pdf-lib |
 | [`naming-checker/`](naming-checker) | NameGuard | TypeScript, Vite |
 | [`channel-check/`](channel-check) | Monetization Auditor | TypeScript, Vite |
@@ -95,5 +123,5 @@ Issues and pull requests are welcome: bug reports, new tools, translations (Urdu
 [MIT](suite/LICENSE) © 2026 Vynoriq. Third-party libraries keep their own licences.
 
 <div align="center">
-Built by <a href="https://vynoriq.com/about">Asad Mehmood</a> · <a href="https://vynoriq.com">vynoriq.com</a>
+Built by <a href="https://vynoriq.com/about">Vynoriq</a> · <a href="https://vynoriq.com">vynoriq.com</a>
 </div>
