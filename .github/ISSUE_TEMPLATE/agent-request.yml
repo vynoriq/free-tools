@@ -1,5 +1,5 @@
 name: "🤖 Request an AI agent or AI tool"
-description: An AI helper that does a job for you: reads documents, fills forms, writes replies, checks files, and more.
+description: "An AI helper that does a job for you: reads documents, fills forms, writes replies, checks files, and more."
 title: "[AI agent request] "
 labels: ["ai agent request"]
 body:
