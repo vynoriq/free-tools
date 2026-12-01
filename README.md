@@ -122,6 +122,16 @@ Issues and pull requests are welcome: bug reports, new tools, translations (Urdu
 - **No accounts, no tracking inside the tools.**
 - **No real project or client data** in examples and tests — use DEMO data.
 
+## More from Vynoriq
+
+**Desktop software for construction teams** ([vynoriq.com/software](https://vynoriq.com/software/)): offline Windows apps with a free edition and a one-time Pro licence. These apps are not open source; this repository holds only the free browser tools.
+
+- **[Planner Pro](https://vynoriq.com/planner-pro/)** (available now): open, edit and check XER / MS Project XML schedules offline. Gantt, health check, S-curve and update compare.
+- **[Commercial](https://vynoriq.com/software/)** (coming soon): payment applications, variations and claims.
+- **[DocControl](https://vynoriq.com/software/)** (coming soon): document register, transmittals and reviews.
+
+[![Vynoriq Planner Pro](docs/planner-pro.webp)](https://vynoriq.com/planner-pro/)
+
 ## Licence
 
 [MIT](suite/LICENSE) © 2026 Vynoriq. Third-party libraries keep their own licences.
