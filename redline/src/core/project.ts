@@ -1,6 +1,7 @@
-import { COLORS, KINDS, STATUSES, type Kind, type Markup, type PageSize, type Project, type Pt, type Status } from './types';
+import { KINDS, STATUSES, COLORS, type Bookmark, type Kind, type Layer, type Markup, type PageSize, type Project, type Pt, type Reply, type Status } from './types';
 import { scale } from './geometry';
-import { formatArea, formatLength, formatVolume, quantityLine, takeoff } from './measure';
+import { formatArea, formatLength, formatVolume, quantityLine, rowCost, takeoff, unitColumns } from './measure';
+import { SYMBOLS } from './symbols';
 
 export function today(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -66,14 +67,23 @@ function parseMarkup(v: unknown, pageCount: number): Markup | null {
     id: str(o.id) || newId(),
     n: isNum(o.n) ? Math.round(o.n) : 0,
     kind, page, pts,
-    text: kind === 'text' || kind === 'stamp' || kind === 'callout' || (kind === 'cloud' && o.label === true) ? str(o.text) : undefined,
+    text: kind === 'text' || kind === 'stamp' || kind === 'callout' || kind === 'symbol' || (kind === 'cloud' && o.label === true) ? str(o.text) : undefined,
     cloud: kind === 'cloud' && (o.cloud === 'ellipse' || o.cloud === 'poly' || o.cloud === 'rect') ? o.cloud : undefined,
     arc: isNum(o.arc) && o.arc >= 2 && o.arc <= 40 ? o.arc : undefined,
     fill: o.fill === true ? true : undefined,
     dash: o.dash === true ? true : undefined,
     group: str(o.group).trim().slice(0, 60) || undefined,
+    holes: kind === 'area' && Array.isArray(o.holes) ? parseHoles(o.holes) : undefined,
+    fields: parseFields(o.fields),
+    link: isNum(o.link) && o.link >= 1 && o.link <= pageCount ? Math.round(o.link) : undefined,
     depth: isNum(o.depth) && o.depth > 0 && o.depth < 1e6 ? o.depth : undefined,
     label: kind === 'cloud' && o.label === true ? true : undefined,
+    layer: str(o.layer).trim().slice(0, 40) || undefined,
+    opacity: isNum(o.opacity) && o.opacity >= 0.1 && o.opacity < 1 ? o.opacity : undefined,
+    fs: isNum(o.fs) && o.fs >= 4 && o.fs <= 72 ? o.fs : undefined,
+    symbol: kind === 'symbol' ? (SYMBOLS.some((x) => x.id === o.symbol) ? str(o.symbol) : SYMBOLS[0]!.id) : undefined,
+    locked: o.locked === true ? true : undefined,
+    replies: parseReplies(o.replies),
     note: str(o.note),
     color: /^#[0-9a-f]{6}$/i.test(str(o.color)) ? str(o.color) : COLORS[0],
     w: isNum(o.w) && o.w > 0 && o.w <= 12 ? o.w : undefined,
@@ -83,6 +93,55 @@ function parseMarkup(v: unknown, pageCount: number): Markup | null {
     source: o.source === 'auto' ? 'auto' : 'manual',
     rev: str(o.rev),
   };
+}
+
+function parseHoles(v: unknown[]): Pt[][] | undefined {
+  const out = v.filter(Array.isArray).map((h) => (h as unknown[]).filter((p): p is [number, number] => Array.isArray(p) && isNum(p[0]) && isNum(p[1])).map((p) => [p[0], p[1]] as Pt)).filter((h) => h.length > 2).slice(0, 50);
+  return out.length ? out : undefined;
+}
+function parseFields(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 30)) if (typeof x === 'string' && x.trim() && k.trim()) out[k.trim().slice(0, 40)] = x.slice(0, 500);
+  return Object.keys(out).length ? out : undefined;
+}
+
+function parseReplies(v: unknown): Reply[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && typeof (r as Reply).text === 'string' && !!(r as Reply).text.trim())
+    .slice(0, 200).map((r) => ({ author: str(r.author).slice(0, 60), date: /^\d{4}-\d{2}-\d{2}$/.test(str(r.date)) ? str(r.date) : today(), text: str(r.text).slice(0, 2000) }));
+  return out.length ? out : undefined;
+}
+
+function parseLayers(v: unknown): Layer[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const seen = new Set<string>();
+  const out: Layer[] = [];
+  for (const x of v) {
+    if (!x || typeof x !== 'object') continue;
+    const name = str((x as Layer).name).trim().slice(0, 40);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push({ name, ...((x as Layer).hidden === true ? { hidden: true } : {}), ...((x as Layer).locked === true ? { locked: true } : {}) });
+  }
+  return out.length ? out : undefined;
+}
+
+function parseBookmarks(v: unknown, pageCount: number): Bookmark[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = v.filter((b): b is Bookmark => !!b && typeof b === 'object' && isNum((b as Bookmark).page) && (b as Bookmark).page >= 1 && (b as Bookmark).page <= pageCount)
+    .map((b) => ({ name: str(b.name).slice(0, 80) || `Sheet ${b.page}`, page: Math.round(b.page) })).slice(0, 500);
+  return out.length ? out : undefined;
+}
+
+function parseRates(v: unknown): Project['rates'] {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: NonNullable<Project['rates']> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    const r = x as { rate?: unknown; basis?: unknown };
+    if (r && isNum(r.rate) && r.rate >= 0 && ['length', 'area', 'volume', 'count'].includes(String(r.basis))) out[k.slice(0, 60)] = { rate: r.rate, basis: r.basis as 'length' };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 function parseScales(v: unknown, pageCount: number): Record<string, number> {
@@ -115,6 +174,11 @@ export function parseProject(json: string, pageCount: number): Project {
     app: 'vynoriq-redline', format: 1,
     drawing: str(o.drawing), rev: str(o.rev), fileName: str(o.fileName), pages,
     markups: ms.sort((a, b) => a.n - b.n), scales: parseScales(o.scales, pageCount), updated: str(o.updated) || new Date().toISOString(),
+    imported: o.imported === true ? true : undefined,
+    columns: Array.isArray(o.columns) ? [...new Set(o.columns.map((x) => str(x).trim().slice(0, 40)).filter(Boolean))].slice(0, 12) : undefined,
+    rates: parseRates(o.rates), currency: str(o.currency).trim().slice(0, 8) || undefined,
+    sheets: Array.isArray(o.sheets) ? o.sheets.slice(0, pageCount).map((x) => str(x).slice(0, 80)) : undefined,
+    layers: parseLayers(o.layers), units: o.units === 'imperial' ? 'imperial' : undefined, bookmarks: parseBookmarks(o.bookmarks, pageCount),
   };
 }
 
@@ -127,7 +191,28 @@ export const KIND_LABEL: Record<Kind, string> = {
   cloud: 'Cloud', rect: 'Box', arrow: 'Arrow', line: 'Line', pen: 'Pen', text: 'Text',
   stamp: 'Stamp', length: 'Length', area: 'Area', count: 'Count',
   ellipse: 'Ellipse', polygon: 'Polygon', polyline: 'Polyline', highlight: 'Highlight', callout: 'Callout',
+  polylength: 'Polylength', perimeter: 'Perimeter', angle: 'Angle', symbol: 'Symbol',
 };
+
+/** Layer helpers. The default layer has the empty name and is shown as "Default". */
+export const DEFAULT_LAYER = 'Default';
+export const layerName = (m: { layer?: string }): string => m.layer?.trim() || DEFAULT_LAYER;
+export function hiddenLayers(p: Project): Set<string> {
+  return new Set((p.layers ?? []).filter((l) => l.hidden).map((l) => l.name));
+}
+export function lockedLayers(p: Project): Set<string> {
+  return new Set((p.layers ?? []).filter((l) => l.locked).map((l) => l.name));
+}
+/** Markups on layers that are switched on. */
+export function visibleMarkups(p: Project): Markup[] {
+  const hid = hiddenLayers(p);
+  return p.markups.filter((m) => !hid.has(layerName(m)));
+}
+
+/** Review comments as one line for logs: "Ali (2026-12-01): Agreed. | Sara: Done." */
+export function repliesLine(m: Markup): string {
+  return (m.replies ?? []).map((r) => `${r.author || 'Reviewer'} (${r.date}): ${r.text.replace(/\s+/g, ' ').trim()}`).join(' | ');
+}
 export const STATUS_LABEL: Record<Status, string> = { open: 'Open', incorporated: 'Incorporated', void: 'Void' };
 
 function csvCell(v: string | number): string {
@@ -137,22 +222,44 @@ function csvCell(v: string | number): string {
 
 /** Excel-friendly CSV (BOM + CRLF). */
 export function logCsv(p: Project): string {
-  const head = ['No', 'Drawing', 'Rev', 'Sheet', 'Type', 'Group', 'Description of change', 'Quantity', 'Status', 'By', 'Date', 'Source'];
-  const rows = [...p.markups].sort((a, b) => a.n - b.n).map((m) => [
-    m.n, p.drawing, m.rev || p.rev, m.page, KIND_LABEL[m.kind], m.group ?? '', describe(m), quantityLine(m, p.scales[String(m.page)]),
-    STATUS_LABEL[m.status], m.author, m.date, m.source === 'auto' ? 'Find changes' : 'Manual',
+  return BOM + logRows(p).map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+const BOM = '﻿';
+
+/** Header + one row per markup; shared by the CSV and the Excel workbook. */
+export function logRows(p: Project, ms: readonly Markup[] = p.markups): (string | number)[][] {
+  const cols = p.columns ?? [];
+  const head = ['No', 'Drawing', 'Rev', 'Sheet', 'Type', 'Group', 'Layer', 'Description of change', 'Quantity', 'Status', 'By', 'Date', 'Source', 'Comments', ...cols];
+  const rows = [...ms].sort((a, b) => a.n - b.n).map((m) => [
+    m.n, p.drawing, m.rev || p.rev, m.page, KIND_LABEL[m.kind], m.group ?? '', layerName(m), describe(m), quantityLine(m, p.scales[String(m.page)]),
+    STATUS_LABEL[m.status], m.author, m.date, m.source === 'auto' ? 'Find changes' : 'Manual', repliesLine(m), ...cols.map((c) => m.fields?.[c] ?? ''),
   ]);
-  return '﻿' + [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return [head, ...rows];
 }
 
 /** Take-off sheet for Excel: one row per group with length, area, volume and count. */
 export function takeoffCsv(p: Project): string {
-  const rows = takeoff(p.markups, (m) => p.scales[String(m.page)]);
-  const n = (v: number, d: number) => (v ? v.toFixed(d) : '');
-  const head = ['Group', 'Items', 'Length (m)', 'Area (m2)', 'Volume (m3)', 'Count (nr)', 'Without scale'];
-  const body = rows.map((r) => [r.group || 'Not grouped', r.items, n(r.length / 1000, 2), n(r.area / 1e6, 2), n(r.volume / 1e9, 2), r.count || '', r.unscaled || '']);
   const title = [`Take-off: ${p.drawing}${p.rev ? ` Rev ${p.rev}` : ''}`];
-  return '﻿' + [title, head, ...body].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const rows = takeoffRows(p).map((r, i) => (i === 0 ? r : r.map((v, j) => (j >= 2 && j <= 4 && typeof v === 'number' ? v.toFixed(2) : v))));
+  return BOM + [title, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** Header + one row per take-off group, in the current units (numbers, not text). */
+export function takeoffRows(p: Project): (string | number)[][] {
+  const rows = takeoff(p.markups, (m) => p.scales[String(m.page)]);
+  const u = unitColumns();
+  const n = (v: number, div: number): string | number => (v ? Math.round((v / div) * 100) / 100 : '');
+  const costs = !!p.rates && Object.values(p.rates).some((r) => r.rate > 0);
+  const cur = p.currency ? ` (${p.currency})` : '';
+  const head = ['Group', 'Items', u.len[1], u.area[1], u.vol[1], 'Count (nr)', 'Without scale', ...(costs ? ['Rate' + cur, 'Per', 'Cost' + cur] : [])];
+  const body = rows.map((r) => {
+    const base: (string | number)[] = [r.group || 'Not grouped', r.items, n(r.length, u.len[0]), n(r.area, u.area[0]), n(r.volume, u.vol[0]), r.count || '', r.unscaled || ''];
+    if (!costs) return base;
+    const rt = p.rates?.[r.group];
+    return [...base, rt?.rate ?? '', rt ? rt.basis : '', rt ? rowCost(r, rt) : ''];
+  });
+  if (costs) { const total = rows.reduce((s, r) => s + rowCost(r, p.rates?.[r.group]), 0); body.push(['Total', '', '', '', '', '', '', '', '', Math.round(total * 100) / 100]); }
+  return [head, ...body];
 }
 
 /** Short totals for screens: "12.40 m · 31.20 m² · 2.40 m³ · 6 nr" (only the parts that are not zero). */

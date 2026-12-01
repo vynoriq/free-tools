@@ -1,4 +1,5 @@
 import type { Markup, Pt } from './types';
+import { symbolStroke } from './symbols';
 
 /** A tiny path language that survives any rigid transform (no arcs). */
 export type Cmd =
@@ -118,6 +119,9 @@ export const STAMP_SIZE = 13;
 export const TAG_R = 8;
 export const COUNT_R = 5;
 
+/** Font size of a markup's text (2.0: adjustable). */
+export function fsOf(m: { fs?: number }): number { return m.fs && m.fs >= 4 && m.fs <= 72 ? m.fs : TEXT_SIZE; }
+
 /** Rough text width for Helvetica-like fonts; good enough for hit boxes. */
 export function textWidth(s: string, size = TEXT_SIZE): number {
   return s.length * size * 0.55;
@@ -144,11 +148,32 @@ export function shapePath(m: Markup): Cmd[] {
     case 'arrow': return linePath(a, b, 12);
     case 'pen': return polyPath(m.pts);
     case 'length': return lengthPath(m.pts);
-    case 'area': return m.pts.length > 1 ? [...polyPath(m.pts), { c: 'Z' }] : [];
+    case 'polylength': return m.pts.length > 1 ? lengthPath(m.pts) : [];
+    case 'perimeter': return m.pts.length > 1 ? [...polyPath(m.pts), { c: 'Z' }] : [];
+    case 'angle': return anglePath(m.pts);
+    case 'symbol': return symbolStroke(m);
+    case 'area': return m.pts.length > 1 ? [...polyPath(m.pts), { c: 'Z' }, ...(m.holes ?? []).filter((h) => h.length > 2).flatMap((h) => [...polyPath(signedArea2(h) * signedArea2(m.pts) > 0 ? [...h].reverse() : h), { c: 'Z' as const }])] : [];
     case 'count': return m.pts.flatMap(([x, y]) => circlePath(x, y, COUNT_R));
     case 'stamp': return roundRectPath(stampBox(m), 4);
     case 'text': return [];
   }
+}
+
+/** Two arms and a small arc at the middle point. */
+export function anglePath(pts: readonly Pt[]): Cmd[] {
+  if (pts.length < 2) return [];
+  const out = polyPath(pts);
+  const [a, b, c] = pts;
+  if (!a || !b || !c) return out;
+  const r = Math.min(18, Math.hypot(a[0] - b[0], a[1] - b[1]) / 2, Math.hypot(c[0] - b[0], c[1] - b[1]) / 2);
+  const t1 = Math.atan2(a[1] - b[1], a[0] - b[0]);
+  let t2 = Math.atan2(c[1] - b[1], c[0] - b[0]);
+  let d = t2 - t1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  t2 = t1 + d;
+  const n = 10;
+  out.push({ c: 'M', p: [b[0] + Math.cos(t1) * r, b[1] + Math.sin(t1) * r] });
+  for (let i = 1; i <= n; i++) { const t = t1 + (d * i) / n; out.push({ c: 'L', p: [b[0] + Math.cos(t) * r, b[1] + Math.sin(t) * r] }); }
+  return out;
 }
 
 /** Measured line with short ticks at both ends. */
@@ -177,9 +202,9 @@ export function roundRectPath(b: Box, r: number): Cmd[] {
 /** Callout: pts[0] is the arrow tip, pts[1] the top-left of the text box. */
 export function calloutBox(m: Markup): Box {
   const a = m.pts[1] ?? m.pts[0] ?? [0, 0];
-  const lines = (m.text ?? '').split('\n');
-  const w = Math.max(40, ...lines.map((l) => textWidth(l))) + 12;
-  return { x: a[0], y: a[1], w, h: lines.length * TEXT_SIZE * 1.25 + 9 };
+  const lines = (m.text ?? '').split('\n'), fs = fsOf(m);
+  const w = Math.max(40, ...lines.map((l) => textWidth(l, fs))) + 12;
+  return { x: a[0], y: a[1], w, h: lines.length * fs * 1.25 + 9 };
 }
 /** The text box of a callout or a Cloud+, or null. */
 export function noteBox(m: Markup): Box | null {
@@ -239,9 +264,9 @@ export function markupBox(m: Markup): Box {
   }
   if (m.kind === 'text') {
     const a = m.pts[0] ?? [0, 0];
-    const lines = (m.text ?? '').split('\n');
-    const w = Math.max(...lines.map((l) => textWidth(l)), 20);
-    return { x: a[0], y: a[1] - TEXT_SIZE, w, h: lines.length * TEXT_SIZE * 1.25 };
+    const lines = (m.text ?? '').split('\n'), fs = fsOf(m);
+    const w = Math.max(...lines.map((l) => textWidth(l, fs)), 20);
+    return { x: a[0], y: a[1] - fs, w, h: lines.length * fs * 1.25 };
   }
   return bounds(m.pts);
 }
@@ -270,7 +295,7 @@ export function hit(m: Markup, p: Pt, tol = 6): boolean {
     const t = m.pts[0];
     return !!t && distToSegment(p, t, [b.x, b.y]) <= tol * 4;
   }
-  if (m.kind === 'line' || m.kind === 'arrow' || m.kind === 'pen' || m.kind === 'length' || m.kind === 'polyline') {
+  if (m.kind === 'line' || m.kind === 'arrow' || m.kind === 'pen' || m.kind === 'length' || m.kind === 'polyline' || m.kind === 'polylength' || m.kind === 'angle') {
     for (let i = 1; i < m.pts.length; i++) if (distToSegment(p, m.pts[i - 1]!, m.pts[i]!) <= tol) return true;
     return false;
   }
@@ -279,11 +304,13 @@ export function hit(m: Markup, p: Pt, tol = 6): boolean {
 }
 
 export function move(m: Markup, dx: number, dy: number): Markup {
-  return { ...m, pts: m.pts.map(([x, y]) => [x + dx, y + dy] as Pt) };
+  const f = ([x, y]: Pt) => [x + dx, y + dy] as Pt;
+  return { ...m, pts: m.pts.map(f), ...(m.holes ? { holes: m.holes.map((h) => h.map(f)) } : {}) };
 }
 
 export function scale(m: Markup, sx: number, sy: number): Markup {
-  return { ...m, pts: m.pts.map(([x, y]) => [x * sx, y * sy] as Pt) };
+  const f = ([x, y]: Pt) => [x * sx, y * sy] as Pt;
+  return { ...m, pts: m.pts.map(f), ...(m.holes ? { holes: m.holes.map((h) => h.map(f)) } : {}) };
 }
 
 /** Drop pen points closer than `min` to the previous one. */
@@ -342,4 +369,14 @@ export function snapAngle(a: Pt, b: Pt): Pt {
   const ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
   const r = (v: number) => Math.round(v * 1000) / 1000;
   return [r(a[0] + Math.cos(ang) * len), r(a[1] + Math.sin(ang) * len)];
+}
+
+/** Inverse of displayToPdf: PDF user space (y up) to display page units (y down). */
+export function pdfToDisplay(p: Pt, rotate: number, box: { x: number; y: number; width: number; height: number }): Pt {
+  const x = p[0] - box.x, y = p[1] - box.y, W = box.width, H = box.height;
+  const r = ((rotate % 360) + 360) % 360;
+  if (r === 90) return [y, x];
+  if (r === 180) return [W - x, y];
+  if (r === 270) return [H - y, W - x];
+  return [x, H - y];
 }

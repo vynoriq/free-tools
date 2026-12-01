@@ -8,23 +8,18 @@ Everything runs in your browser. Drawings are never uploaded.
 
 **Live:** https://vynoriq.com/tools/planmark/
 
-## What it does
+## What it does (2.0)
 
-- **Workspace:** tool rail, properties panel, a sortable markups list with quantity totals, sheet thumbnails, live measurements next to the cursor, coordinates in metres in the status bar, pan with Space or the Pan tool, zoom to the cursor with Ctrl + wheel. Works on phones too.
+See [CHANGELOG.md](CHANGELOG.md) for what is new in 2.0.
 
-- **Markup tools:** cloud, box, arrow, line, pen, text and stamps (Approved, Approved as noted, Revise & resubmit, Rejected, As built, For information, Not for construction), in five colours. Every markup gets a numbered tag.
-- **Measure:** length, area (with perimeter) and count. Set the scale per sheet from a list (1:1 to 1:2500) or calibrate it from a dimension you know. Quantities appear on the sheet, in the log and in the exports.
-- **Edit:** drag to move, drag the handles to reshape, `Ctrl+C` / `Ctrl+V` to copy, `Ctrl+D` to duplicate.
-- **Redline log:** one row per markup with the description of change, status (Open, Incorporated, Void), who and when. Filter by open items or by sheet.
-- **New revision:** open the next revision of the drawing.
-  - *Carry my markups over* puts every markup in the same place on the new sheet. Sheets of a different size are scaled.
-  - *Find what changed* compares the two revisions page by page and adds an orange cloud on each changed area.
-- **Export:**
-  - Marked PDF: the original vector drawing with the markups drawn in, plus the redline log as the last page.
-  - Redline log for Excel (CSV).
-  - Markups file (`.planmark.json`) to continue later or send to a colleague.
-- Autosaves in the browser, with undo and redo.
-- Keyboard: `V` select, `C` cloud, `R` box, `A` arrow, `L` line, `P` pen, `T` text, `S` stamp, `M` length, `G` area, `N` count, `Enter` finish an area or count, `Esc` cancel, `Del` delete, `Ctrl+Z` / `Ctrl+Y`.
+- **Workspace:** tool rail, side panel (Sheets, Tool Chest, Layers, Bookmarks, Search), properties panel, Markups list, status bar with scale, units and zoom. Pan with Space or the Pan tool, zoom to the cursor with Ctrl + wheel. On phones and tablets the panels open from the bottom bar and two fingers pinch to zoom.
+- **Markup tools:** cloud (box, oval, free, Cloud + note), callout, box, ellipse, polygon, arrow, line, polyline, pen, highlight, text, stamps (and your own), 20 symbols, snapshot. Any colour, line weight, opacity, text size, fill and dashes. Every markup gets a numbered tag.
+- **Tool Chest:** save any markup as a tool and reuse it in one click; ready-made take-off tools; import and export the chest.
+- **Measure:** length, polylength, area, perimeter, count and angle. Metric or feet and inches. Scale per sheet from a list (1:1 to 1:2500, 1/16" = 1'-0" to 1" = 100') or calibrate from a known dimension. Height and depth turn lengths into wall areas and areas into volumes, totalled per take-off group.
+- **Review:** layers (hide, lock), lock single markups, status (Open, Incorporated, Void), comments under each markup, list filters by status, type, layer, author and sheet, bulk changes, text search, bookmarks.
+- **Compare:** open the next revision: markups carry over, *Find changes* clouds every changed area, and the overlay shows both revisions in colour.
+- **Export:** marked PDF (with the log page, PDF comments, and an option to keep it editable in PlanMark), Excel workbook, summary PDF, CSV log, take-off CSV, markups file (`.planmark.json`).
+- Autosaves in the browser, with undo and redo. Press `?` for every shortcut.
 
 ## How Find changes works
 
@@ -38,18 +33,20 @@ It works best on revisions of the same sheet at the same scale. If a sheet was r
 npm ci
 npm run dev      # local development
 npm test         # unit tests
+node scripts/shots.mjs http://localhost:5173/ shots   # screenshots at 4 screen sizes (headless Chrome)
 npm run build    # static site in dist/
 ```
 
 The `dist/` folder is plain static files and works from any sub-folder.
 
-## Limits in 0.3
+## Limits in 2.0
 
-- Text written on the drawing and the exported log use the standard PDF font, which only covers Latin characters.
+- Arabic, Urdu and other non-Latin text is drawn into the exported PDF as a sharp picture with an invisible text layer on top (like an OCR'd scan), so it looks right, prints well, and can be selected, copied and searched.
 - Scale from a ratio assumes the PDF was plotted at its true sheet size. If unsure, calibrate.
-- Measurement is metric (mm, m, m²).
+- No OCR: scanned drawings without text cannot be searched.
+- Overlay compare needs two sheets of the same shape.
 - Password-protected PDFs cannot be opened.
 
 ## Licence
 
-MIT © 2026 Vynoriq. PDF.js (Apache 2.0) and pdf-lib (MIT) do the PDF work. The sample drawing is invented and is not from a real project.
+MIT © 2026 Vynoriq. PDF.js (Apache 2.0) and pdf-lib (MIT) do the PDF work. Noto Naskh Arabic font: SIL Open Font Licence 1.1. The sample drawing is invented and is not from a real project.

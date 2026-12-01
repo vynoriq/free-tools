@@ -64,6 +64,25 @@ export const I = {
   cloudFree: 'M4 10 Q4.21 6.11 8 7 Q8.21 3.11 12 4 Q15.58 2.71 16 6.5 Q19.58 5.21 20 9 Q22.11 12.36 18.5 14 Q20.61 17.36 17 19 Q13.98 21.73 11.5 18.5 Q8.48 21.23 6 18 Q2.6 16.73 5 14 Q1.6 12.73 4 10 Z',
   cloudPlus: 'M3 11 Q4.83 8.14 6.67 11 Q8.5 8.14 10.33 11 Q12.17 8.14 14 11 Q16.86 13 14 15 Q16.86 17 14 19 Q12.17 21.86 10.33 19 Q8.5 21.86 6.67 19 Q4.83 21.86 3 19 Q0.14 17 3 15 Q0.14 13 3 11 Z|M15.5 9.5l2.5-3|M16 3h6v4.5h-6z',
   dash: 'M3 12h3|M10 12h4|M18 12h3',
+  /* 2.0 */
+  chest: 'M3.5 9.5h17v10h-17z|M5 9.5V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2.5|M10 13h4|M3.5 13h17',
+  layers: 'M12 3.5l8.5 4.5L12 12.5 3.5 8z|M3.5 12L12 16.5l8.5-4.5|M3.5 16L12 20.5l8.5-4.5',
+  polylength: 'M3.5 18l5-9 6 5 6-9|M3.5 15.5v5|M20.5 2.5v5',
+  perimeter: 'M5 5h14v14H5z|M5 9V5h4|M15 5h4v4|M19 15v4h-4|M9 19H5v-4',
+  angle: 'M4 19.5h16|M4 19.5L15.5 5|M10.5 19.5a6.5 6.5 0 0 0-2.4-5',
+  symbol: 'M12 3.5l8.5 15h-17z|M12 10v4|M12 16.5h.01',
+  snapshot: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8|M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8|M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16|M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  comment: 'M4.5 5.5h15v10h-9l-4.5 4v-4h-1.5z|M8 9h8|M8 12h5',
+  overlay: 'M4 4h11v11H4z|M9 9h11v11H9z',
+  bookmark: 'M6.5 3.5h11v17l-5.5-4-5.5 4z',
+  eye: 'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z|M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  eyeOff: 'M3 3l18 18|M10.6 6a9 9 0 0 1 1.4-.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.7 3.4|M6.5 7.2C4 8.9 2.5 12 2.5 12s3.5 6.5 9.5 6.5a9 9 0 0 0 4.2-1|M9.9 10a2.5 2.5 0 0 0 3.6 3.6',
+  lock: 'M6 11h12v9.5H6z|M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  unlock: 'M6 11h12v9.5H6z|M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z|M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6|M12 17h.01',
+  star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
+  upload: 'M12 20V9|M7 14l5-5 5 5|M5 4h14',
+  table: 'M3.5 5h17v14h-17z|M3.5 10h17|M3.5 14.5h17|M9.5 10v9',
 } as const;
 export type IconName = keyof typeof I;
 
@@ -78,6 +97,8 @@ export const store = {
 };
 
 /** The product mark (public/logo.svg). */
-export function brandMark(size = 36): HTMLImageElement {
-  return h('img', { src: './logo.svg?v=2', width: size, height: size, alt: '', class: 'mark' });
+export function brandMark(size = 36): HTMLElement {
+  // one icon everywhere (29 Nov): the PlanMark premium icon from /tools/icons, with the Vynoriq V badge
+  return h('span', { class: 'mark vy-icow', style: `width:${size}px;height:${size}px` },
+    h('img', { src: '../icons/planmark.webp?v=3', width: size, height: size, alt: '' }));
 }

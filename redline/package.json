@@ -1,6 +1,6 @@
 {
   "name": "vynoriq-planmark",
-  "version": "0.4.0",
+  "version": "2.0.0",
   "description": "Free, open-source redline markup for construction drawings. Mark up PDFs, keep a numbered redline log, carry markups to the next revision, export the marked PDF. Runs in your browser; files are never uploaded.",
   "scripts": {
     "dev": "vite",

@@ -1,4 +1,4 @@
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
+import { AnnotationMode, getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { PageSize } from '../core/types';
 import { toGray } from '../core/diff';
@@ -29,7 +29,7 @@ export async function pageSizes(doc: PDFDocumentProxy): Promise<PageSize[]> {
 let current: { cancel(): void } | null = null;
 
 /** Draw one page into the canvas at `zoom` CSS pixels per point. */
-export async function renderPage(page: PDFPageProxy, canvas: HTMLCanvasElement, zoom: number): Promise<void> {
+export async function renderPage(page: PDFPageProxy, canvas: HTMLCanvasElement, zoom: number, hideAnnots = false): Promise<void> {
   current?.cancel();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   // Keep huge sheets under browser canvas limits (~16M pixels).
@@ -38,13 +38,21 @@ export async function renderPage(page: PDFPageProxy, canvas: HTMLCanvasElement, 
   const max = 16_000_000;
   if (base.width * base.height * s * s > max) s = Math.sqrt(max / (base.width * base.height));
   const vp = page.getViewport({ scale: s });
-  canvas.width = Math.floor(vp.width);
-  canvas.height = Math.floor(vp.height);
-  canvas.style.width = `${base.width * zoom}px`;
-  canvas.style.height = `${base.height * zoom}px`;
-  const task = page.render({ canvas, viewport: vp });
+  // 29 Nov (smoothness): draw into an off-screen canvas and swap it in when finished. Resizing the visible canvas
+  // first would wipe it, so every zoom step used to flash white; now the old (stretched) image stays until the sharp one is ready.
+  const off = document.createElement('canvas');
+  off.width = Math.floor(vp.width);
+  off.height = Math.floor(vp.height);
+  const task = page.render({ canvas: off, viewport: vp, ...(hideAnnots ? { annotationMode: AnnotationMode.DISABLE } : {}) });
   current = task;
-  try { await task.promise; } catch (e) {
+  try {
+    await task.promise;
+    canvas.width = off.width;
+    canvas.height = off.height;
+    canvas.getContext('2d')!.drawImage(off, 0, 0);
+    canvas.style.width = `${base.width * zoom}px`;
+    canvas.style.height = `${base.height * zoom}px`;
+  } catch (e) {
     if ((e as Error)?.name !== 'RenderingCancelledException') throw e;
   } finally { if (current === task) current = null; }
 }

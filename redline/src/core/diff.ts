@@ -123,3 +123,27 @@ export function mergeOverlaps(rs: Region[], pad = 0): Region[] {
   }
   return out;
 }
+
+/**
+ * 2.0 Overlay compare: one picture of both revisions. Ink only in the old sheet is red,
+ * ink only in the new sheet is blue, ink in both is grey. Same 1-pixel tolerance as Find changes.
+ */
+export function overlayRgba(oldG: Uint8Array, newG: Uint8Array, w: number, h: number, threshold = 160): Uint8ClampedArray<ArrayBuffer> {
+  const out = new Uint8ClampedArray(w * h * 4);
+  const near = (g: Uint8Array, x: number, y: number) => {
+    for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++)
+      for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) if (g[j * w + i]! < threshold) return true;
+    return false;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x, a = oldG[k]! < threshold, b = newG[k]! < threshold, o = k * 4;
+      let r = 255, g = 255, bl = 255;
+      if (a && !near(newG, x, y)) { r = 229; g = 36; bl = 43; }
+      else if (b && !near(oldG, x, y)) { r = 31; g = 111; bl = 235; }
+      else if (a || b) { const v = Math.min(oldG[k]!, newG[k]!); r = g = bl = Math.round(120 + v * 0.45); }
+      out[o] = r; out[o + 1] = g; out[o + 2] = bl; out[o + 3] = 255;
+    }
+  }
+  return out;
+}

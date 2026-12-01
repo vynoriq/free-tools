@@ -1,23 +1,47 @@
 import './styles.css';
+import './v2.css';
+import './theme.css';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ARCS, COLORS, FILLABLE, MEASURE_KINDS, STAMPS, STATUSES, WIDTHS, isMulti, strokeOf, type CloudShape, type Kind, type Markup, type Project, type Pt, type Status } from '../core/types';
-import { calibrate, depthLabel, derived, formatArea, formatLength, labelAnchor, pathLength, polygonArea, quantity, quantityPlain, RATIOS, ratioLabel, scaleFromRatio, takeoff } from '../core/measure';
-import { boxFrom, handles, noteBox, hit, markupBox, move, setPoint, shapePath, simplify, snapAngle, stampBox, stampLines, tagCenter, toSvgD, TAG_R, TEXT_SIZE } from '../core/geometry';
-import { carryOver, describe, emptyProject, guessFromName, KIND_LABEL, logCsv, newId, nextNumber, parseProject, STATUS_LABEL, takeoffCsv, takeoffSummary, today } from '../core/project';
-import { findChanges } from '../core/diff';
-import { exportMarkedPdf } from '../core/exportPdf';
+import { ARCS, COLORS, FILLABLE, MEASURE_KINDS, STAMPS, STATUSES, TEXT_SIZES, WIDTHS, KINDS, isMulti, strokeOf, type CloudShape, type Kind, type Markup, type Project, type Pt, type Status } from '../core/types';
+import { rowCost, angleAt, ARCH_SCALES, calibrate, depthLabel, derived, feetInches, formatArea, formatLength, formatVolume, getUnits, labelAnchor, pathLength, polygonArea, quantity, quantityPlain, RATIOS, ratioLabel, scaleFromRatio, setUnits, takeoff } from '../core/measure';
+import { boxFrom, fsOf, handles, noteBox, hit, markupBox, move, setPoint, shapePath, simplify, snapAngle, stampBox, stampLines, tagCenter, toSvgD, TAG_R } from '../core/geometry';
+import { carryOver, DEFAULT_LAYER, describe, emptyProject, guessFromName, hiddenLayers, KIND_LABEL, layerName, lockedLayers, logCsv, logRows, newId, nextNumber, parseProject, STATUS_LABEL, takeoffCsv, takeoffRows, takeoffSummary, today } from '../core/project';
+import { findChanges, overlayRgba } from '../core/diff';
+import { ATTACH_MARKUPS, ATTACH_ORIGINAL, exportMarkedPdf, exportSummaryPdf, type ExportOptions } from '../core/exportPdf';
+import { rasterText, loadArabicFont } from './raster';
 import { samplePdf, SAMPLE_NAME } from '../core/sample';
+import { SYMBOLS, symbolDef, symbolSolid, symbolText } from '../core/symbols';
+import { BUILTIN_CHEST, chestFile, chestFromMarkup, parseChest, type ChestItem, type ChestProps } from '../core/chest';
+import { xlsx } from '../core/xlsx';
+import { importPdfMarkups, parseXfdf, xfdf, type PageMap } from '../core/annots';
+import { appendPdfs, extractPages, parseRange, stampAll, type Corner } from '../core/sets';
+import { searchItems, type TextHit, type TextItem } from '../core/textsearch';
 import { grayPage, openPdf, pageSizes, renderPage } from './pdf';
 import { brandMark, h, icon, on, s, store, type IconName } from './dom';
 
 export const APP = 'Vynoriq PlanMark';
-export const VERSION = '0.4';
+export const VERSION = '2.0';
+/** What changed from 0.4, shown on the start page and in Help. Keep it true. */
+export const NEW_IN_2: [IconName, string, string][] = [
+  ['chest', 'Tool Chest and symbols', 'Save any markup as a reusable tool. 20 drafting, services and review symbols, plus ready-made take-off tools.'],
+  ['layers', 'Layers', 'Put markups on layers, hide or lock them, and leave hidden layers out of the PDF.'],
+  ['polylength', 'More measurements', 'Polylength, perimeter and angle, and feet-and-inches with architectural scales.'],
+  ['comment', 'Comments and filters', 'Reply under any markup, filter the list by type, status, layer or author, and change many at once.'],
+  ['overlay', 'Overlay compare', 'See two revisions on one sheet: red was removed, blue was added.'],
+  ['search', 'Search, bookmarks, snapshots', 'Find words in the drawing, jump with bookmarks, and copy any area as a picture.'],
+  ['download', 'Excel, summary and editable PDF', 'Real .xlsx workbook, a summary PDF, comments other PDF readers can list, and PDFs you can reopen and keep editing.'],
+  ['comment', 'Works with other PDF programs', 'Save markups as real PDF annotations or .xfdf that Acrobat and other markup tools can edit, and bring their markups in.'],
+  ['sheets', 'Drawing sets', 'Join PDFs into one set, save some sheets as a new PDF, stamp every sheet at once, link markups to sheets.'],
+  ['text', 'Arabic text', 'Write notes, stamps and comments in Arabic (or Urdu): letters join and read right to left on screen and in the exported PDF.'],
+  ['area', 'Cutouts, rates and cost', 'Take openings out of areas, price each take-off group, add your own list columns and a legend on the sheet.'],
+];
 
 /* ---------- state ---------- */
 type CloudTool = 'cloud-oval' | 'cloud-free' | 'cloud-plus';
-type Tool = 'select' | 'pan' | 'calibrate' | CloudTool | Kind;
+type Tool = 'select' | 'pan' | 'calibrate' | 'snapshot' | CloudTool | Kind;
 const CLOUD_TOOLS: Record<string, CloudShape> = { cloud: 'rect', 'cloud-oval': 'ellipse', 'cloud-free': 'poly', 'cloud-plus': 'rect' };
-const toolKind = (t: Tool): Kind => (t in CLOUD_TOOLS ? 'cloud' : t === 'calibrate' ? 'length' : (t as Kind));
+const toolKind = (t: Tool): Kind => (t in CLOUD_TOOLS ? 'cloud' : t === 'calibrate' ? 'length' : t === 'snapshot' ? 'rect' : (t as Kind));
+type SideTab = 'sheets' | 'chest' | 'layers' | 'bookmarks' | 'search';
 type SortKey = 'n' | 'kind' | 'page' | 'note' | 'qty' | 'status' | 'author' | 'date';
 interface State {
   pdf: PDFDocumentProxy | null;
@@ -40,14 +64,33 @@ interface State {
   sort: { key: SortKey; dir: 1 | -1 };
   dock: boolean;
   /** Phone layout: which bottom sheet is open. */
-  sheet: 'none' | 'dock' | 'panel';
+  sheet: 'none' | 'dock' | 'panel' | 'side';
   busy: string | null;
+  /* 2.0 */
+  opacity: number;
+  fs: number | undefined;
+  symbol: string;
+  /** Settings from a Tool Chest item, applied to the next markups (until another tool is picked). */
+  preset: ChestProps | null;
+  presetName: string;
+  layer: string;
+  side: SideTab;
+  sideOpen: boolean;
+  checked: Set<string>;
+  fKind: string; fLayer: string; fAuthor: string;
+  overlay: boolean;
+  prevPdf: PDFDocumentProxy | null;
+  prevName: string;
+  flash: TextHit | null;
 }
 const st: State = {
   pdf: null, bytes: null, project: null, page: 1, zoom: 1, fit: true, tool: 'cloud', color: COLORS[0], width: undefined,
   cloudShape: 'rect', arc: 9, fill: false, dash: false,
   selected: null, author: store.get('ink_author') ?? store.get('rl_author') ?? '', filter: 'all', query: '',
   sort: { key: 'n', dir: 1 }, dock: store.get('ink_dock') !== '0', sheet: 'none', busy: null,
+  opacity: 1, fs: undefined, symbol: 'revision', preset: null, presetName: '', layer: '',
+  side: 'sheets', sideOpen: store.get('pm_side') ? store.get('pm_side') === '1' : window.innerWidth >= 1440, checked: new Set(),
+  fKind: '', fLayer: '', fAuthor: '', overlay: false, prevPdf: null, prevName: '', flash: null,
 };
 const undo: Markup[][] = [], redo: Markup[][] = [];
 let clip: Markup | null = null;
@@ -64,10 +107,13 @@ const TOOL_GROUPS: { name: string; tools: ToolDef[] }[] = [
     { t: 'line', label: 'Line', key: 'L', icon: 'line' }, { t: 'polyline', label: 'Polyline', key: 'U', icon: 'polyline' },
     { t: 'pen', label: 'Pen', key: 'P', icon: 'pen' }, { t: 'highlight', label: 'Highlight', key: 'I', icon: 'highlight' },
     { t: 'text', label: 'Text', key: 'T', icon: 'text' }, { t: 'stamp', label: 'Stamp', key: 'S', icon: 'stamp' },
+    { t: 'symbol', label: 'Symbol', key: 'Z', icon: 'symbol' }, { t: 'snapshot', label: 'Snapshot', key: 'D', icon: 'snapshot' },
   ] },
   { name: 'Measure', tools: [
-    { t: 'length', label: 'Length', key: 'M', icon: 'length' }, { t: 'area', label: 'Area', key: 'G', icon: 'area' },
-    { t: 'count', label: 'Count', key: 'N', icon: 'count' }, { t: 'calibrate', label: 'Calibrate', key: 'K', icon: 'calibrate' },
+    { t: 'length', label: 'Length', key: 'M', icon: 'length' }, { t: 'polylength', label: 'Polylength', key: 'W', icon: 'polylength' },
+    { t: 'area', label: 'Area', key: 'G', icon: 'area' }, { t: 'perimeter', label: 'Perimeter', key: 'B', icon: 'perimeter' },
+    { t: 'count', label: 'Count', key: 'N', icon: 'count' }, { t: 'angle', label: 'Angle', key: 'X', icon: 'angle' },
+    { t: 'calibrate', label: 'Calibrate', key: 'K', icon: 'calibrate' },
   ] },
 ];
 const ALL_TOOLS = TOOL_GROUPS.flatMap((g) => g.tools);
@@ -88,7 +134,13 @@ const HINTS: Record<Tool, string> = {
   area: 'Click each corner. Double-click, press Enter or click the first point to finish.',
   count: 'Click each item to count it. Double-click or press Enter to finish.',
   calibrate: 'Drag along a dimension you know, then enter its real length.',
+  polylength: 'Click each point along the run. Double-click or Enter to finish.',
+  perimeter: 'Click round the shape, corner by corner. Double-click, Enter or click the first point to finish.',
+  angle: 'Click the first arm, the corner, then the second arm.',
+  symbol: 'Click to place the symbol, or drag to size it. Pick symbols in the Tool Chest.',
+  snapshot: 'Drag round an area to copy it as a picture, with its markups.',
 };
+const isMultiTool = (t: Tool) => t !== 'snapshot' && isMulti(toolKind(t), CLOUD_TOOLS[t]);
 
 /* ---------- persistence ---------- */
 function saveKey(p: Project) { return `rl_proj_${p.fileName}_${p.pages.length}`; }
@@ -136,24 +188,53 @@ function pickFile(accept: string): Promise<File | null> {
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const baseName = () => { const p = st.project!; return `${p.drawing || 'drawing'}${p.rev ? `_${p.rev}` : ''}`; };
 
+/** 2.0: a PDF saved by PlanMark as "editable" carries the clean drawing and the markups as attachments. */
+async function editableParts(pdf: PDFDocumentProxy): Promise<{ original: Uint8Array; json: string } | null> {
+  try {
+    const att = await pdf.getAttachments() as Record<string, { filename: string; content: Uint8Array }> | Map<string, { filename: string; content: Uint8Array }> | null;
+    if (!att) return null;
+    const list = att instanceof Map ? [...att.values()] : Object.values(att);
+    const o = list.find((a) => a.filename === ATTACH_ORIGINAL), j = list.find((a) => a.filename === ATTACH_MARKUPS);
+    return o && j ? { original: o.content, json: new TextDecoder().decode(j.content) } : null;
+  } catch { return null; }
+}
+
 async function loadPdf(bytes: Uint8Array, fileName: string) {
   setBusy('Opening drawing…');
   try {
-    const pdf = await openPdf(bytes);
+    let pdf = await openPdf(bytes);
+    let embedded: string | null = null;
+    const parts = await editableParts(pdf);
+    if (parts) {
+      void pdf.loadingTask.destroy();
+      bytes = parts.original; embedded = parts.json;
+      pdf = await openPdf(bytes);
+    }
     const pages = await pageSizes(pdf);
     void st.pdf?.loadingTask.destroy();
+    void st.prevPdf?.loadingTask.destroy();
     st.pdf = pdf; st.bytes = bytes; st.page = 1; st.selected = null; st.fit = true;
+    st.prevPdf = null; st.overlay = false; st.checked.clear(); st.flash = null; searchCache.clear();
     undo.length = 0; redo.length = 0;
-    let p = emptyProject(fileName, pages);
-    const saved = store.get(saveKey(p));
-    if (saved) {
+    let p = emptyProject(fileName.replace(/_MARKED(?=\.pdf$)/i, ''), pages);
+    const saved = embedded ?? store.get(saveKey(p));
+    if (embedded) {
+      try {
+        const back = parseProject(embedded, pages.length);
+        p = { ...back, pages, fileName: p.fileName };
+        toast(`Opened the editable PlanMark PDF: ${back.markups.length} markup${back.markups.length === 1 ? '' : 's'} ready to edit.`);
+      } catch { /* fall back to a clean start */ }
+    } else if (saved) {
       try {
         const back = parseProject(saved, pages.length);
         if (back.markups.length) { p = { ...back, pages, fileName }; toast(`Restored ${back.markups.length} markup${back.markups.length === 1 ? '' : 's'} from your last session on this file.`); }
       } catch { /* ignore broken autosave */ }
     }
     st.project = p;
+    setUnits(p.units);
+    st.layer = '';
     renderApp();
+    if (!embedded && !p.imported) void offerPdfMarkups(bytes);
   } catch (e) {
     console.error(e);
     toast(`Could not open this PDF. ${(e as Error).message ?? ''}`.trim(), 'bad');
@@ -231,7 +312,8 @@ async function applyRevision(bytes: Uint8Array, name: string, choice: { carry: b
         }
       }
     }
-    void st.pdf?.loadingTask.destroy();
+    void st.prevPdf?.loadingTask.destroy();
+    st.prevPdf = oldPdf; st.prevName = p.rev || p.fileName; st.overlay = false; searchCache.clear();
     st.pdf = newPdf; st.bytes = bytes;
     const scales: Record<string, number> = {};
     for (const [k, v] of Object.entries(p.scales ?? {})) {
@@ -275,24 +357,202 @@ function revisionDialog(name: string, p: Project): Promise<{ carry: boolean; fin
 }
 
 /* ---------- export ---------- */
-async function exportPdf() {
+function exportPdfDialog() {
+  const p = st.project; if (!p || !st.bytes) return;
+  const saved = (() => { try { return JSON.parse(store.get('pm_export') ?? '{}') as ExportOptions; } catch { return {}; } })();
+  const opt = (k: keyof ExportOptions, label: string, hint: string, def: boolean) => {
+    const c = h('input', { type: 'checkbox', checked: (saved[k] as boolean | undefined) ?? def, 'data-k': k });
+    return h('label', { class: 'opt' }, c, h('span', {}, h('b', {}, label), h('small', {}, hint)));
+  };
+  const hid = hiddenLayers(p).size;
+  const FLAT_HINT = 'Markups are drawn into the drawing, so every PDF reader shows them the same and nobody can move them.';
+  const EDIT_HINT = 'Markups stay separate: other PDF programs can select, move, edit and reply to them, and PlanMark reopens them.';
+  const modeHint = h('p', { class: 'muted' }, saved.annotations ? EDIT_HINT : FLAT_HINT);
+  const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'exp-t' },
+    h('div', { class: 'dlg-ico' }, icon('file', 22)),
+    h('h2', { id: 'exp-t' }, 'Save marked PDF'),
+    h('div', { class: 'seg mode', role: 'radiogroup', 'aria-label': 'How markups go into the PDF' }, ...([[false, 'Drawn in (flattened)'], [true, 'Editable markups']] as const).map(([v, l]) => {
+      const b = h('button', { type: 'button', role: 'radio', class: `seg-b${(saved.annotations ?? false) === v ? ' on' : ''}`, 'aria-checked': String((saved.annotations ?? false) === v), 'data-mode': String(v) }, l);
+      on(b, 'click', () => { dlg.querySelectorAll<HTMLButtonElement>('.mode .seg-b').forEach((x) => { const onn = x === b; x.classList.toggle('on', onn); x.setAttribute('aria-checked', String(onn)); }); modeHint.textContent = v ? EDIT_HINT : FLAT_HINT; });
+      return b;
+    })),
+    modeHint,
+    opt('includeLog', 'Add the markup log page', 'One row per markup at the end of the PDF.', true),
+    opt('comments', 'Add comments other PDF readers can list', 'A sticky note at each number with the description and replies.', true),
+    opt('editable', 'Keep it editable in PlanMark', 'Open this PDF in PlanMark later and every markup can still be changed. The file is about twice as big.', false),
+    opt('includeVoid', 'Include void markups', 'Faded, as on screen.', false),
+    hid ? opt('visibleOnly', `Leave out hidden layers (${hid})`, 'Markups on layers you switched off are not saved.', true) : null,
+    h('div', { class: 'dlg-actions' },
+      on(h('button', { class: 'btn ghost', type: 'button' }, 'Cancel'), 'click', () => dlg.close()),
+      on(h('button', { class: 'btn primary', type: 'button' }, icon('download', 17), 'Save PDF'), 'click', () => {
+        const o: ExportOptions = {};
+        dlg.querySelectorAll<HTMLInputElement>('input[data-k]').forEach((c) => { (o as Record<string, boolean>)[c.dataset.k!] = c.checked; });
+        o.annotations = dlg.querySelector<HTMLButtonElement>('.mode .seg-b.on')?.dataset.mode === 'true';
+        if (o.annotations) o.comments = false;
+        o.replaceExisting = !!p.imported;
+        store.set('pm_export', JSON.stringify(o));
+        dlg.close(); void exportPdf(o);
+      })));
+  on(dlg, 'close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+}
+async function exportPdf(o: ExportOptions = {}) {
   const p = st.project; if (!p || !st.bytes) return;
   setBusy('Making the marked PDF…');
   try {
-    const out = await exportMarkedPdf(st.bytes, p);
+    await loadArabicFont();
+    const out = await exportMarkedPdf(st.bytes, p, { ...o, raster: rasterText });
     download(out as BlobPart, `${baseName()}_MARKED.pdf`, 'application/pdf');
-    toast('Marked PDF saved, with the markup log as the last page.');
+    toast(`Marked PDF saved${o.includeLog !== false ? ', with the markup log as the last page' : ''}${o.editable ? '. Open it in PlanMark to keep editing' : ''}.`);
   } catch (e) {
     console.error(e);
     toast(`Could not make the PDF: ${(e as Error).message}`, 'bad');
   } finally { setBusy(null); }
+}
+async function exportSummary() {
+  const p = st.project; if (!p) return;
+  try {
+    await loadArabicFont();
+    download(await exportSummaryPdf(p, { raster: rasterText }) as BlobPart, `${baseName()}_markup-summary.pdf`, 'application/pdf');
+    toast('Summary PDF saved: the markups list and the take-off totals.');
+  } catch (e) { toast(`Could not make the summary: ${(e as Error).message}`, 'bad'); }
+}
+/* ---------- 2.1: markups from and for other PDF programs ---------- */
+async function pdfMaps(): Promise<PageMap[]> {
+  const pdf = st.pdf!; const out: PageMap[] = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const pg = await pdf.getPage(i); const v = pg.view;
+    out.push({ rotate: pg.rotate, box: { x: v[0]!, y: v[1]!, width: v[2]! - v[0]!, height: v[3]! - v[1]! } });
+  }
+  return out;
+}
+async function exportXfdf() {
+  const p = st.project; if (!p || !st.pdf) return;
+  download(xfdf(p, await pdfMaps(), p.fileName), `${baseName()}_markups.xfdf`, 'application/vnd.adobe.xfdf');
+  toast('Markups saved as XFDF. Import it in your PDF program with "Import comments" or "Import markups".');
+}
+async function importXfdf(f: File) {
+  const p = st.project; if (!p || !st.pdf) return;
+  try {
+    const add = parseXfdf(await f.text(), await pdfMaps(), nextNumber(p.markups));
+    if (!add.length) { toast('No markups found in that XFDF file.', 'bad'); return; }
+    commit([...p.markups, ...add]); st.selected = null; drawAll(); drawSide();
+    toast(`Added ${add.length} markup${add.length === 1 ? '' : 's'} from ${f.name}.`);
+  } catch (e) { toast((e as Error).message, 'bad'); }
+}
+/** A PDF marked up in another program: offer to bring those markups in, so they can be listed, edited and measured here. */
+async function offerPdfMarkups(bytes: Uint8Array) {
+  const p = st.project; if (!p) return;
+  let res: Awaited<ReturnType<typeof importPdfMarkups>>;
+  try { res = await importPdfMarkups(bytes, nextNumber(p.markups)); } catch { return; }
+  if (st.project !== p || !res.markups.length) return;
+  const take = () => {
+    p.markups = [...p.markups, ...res.markups]; p.imported = true; persist();
+    st.selected = null; void drawPage(); drawAll(); drawSide();
+  };
+  if (res.fromPlanMark && p.markups.length) { p.imported = true; persist(); void drawPage(); return; }
+  if (res.fromPlanMark) { take(); toast(`Opened ${res.markups.length} PlanMark markup${res.markups.length === 1 ? '' : 's'} saved in this PDF. You can keep editing them.`); return; }
+  const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'im-t' },
+    h('div', { class: 'dlg-ico' }, icon('comment', 22)),
+    h('h2', { id: 'im-t' }, `This PDF has ${res.markups.length} markup${res.markups.length === 1 ? '' : 's'}`),
+    h('p', { class: 'muted' }, 'They were made in another PDF program. Bring them into PlanMark to list, edit, reply to and export them. When you save, they are written back as markups.'),
+    h('div', { class: 'dlg-actions' },
+      on(h('button', { class: 'btn ghost', type: 'button' }, 'Leave them as they are'), 'click', () => dlg.close()),
+      on(h('button', { class: 'btn primary', type: 'button' }, 'Bring them in'), 'click', () => { dlg.close(); take(); toast(`Brought in ${res.markups.length} markup${res.markups.length === 1 ? '' : 's'}.`); })));
+  on(dlg, 'close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+}
+
+/* ---------- 2.1: drawing sets ---------- */
+async function pickFiles(accept: string): Promise<File[]> {
+  return new Promise((res) => {
+    const i = h('input', { type: 'file', accept, class: 'sr', multiple: true });
+    on(i, 'change', () => { res([...(i.files ?? [])]); i.remove(); });
+    document.body.append(i); i.click();
+  });
+}
+async function addPdfs() {
+  const p = st.project; if (!p || !st.bytes) return;
+  const files = (await pickFiles('application/pdf,.pdf')).filter(isPdf);
+  if (!files.length) return;
+  setBusy(`Adding ${files.length} PDF${files.length === 1 ? '' : 's'} to the set…`);
+  try {
+    const { bytes, added } = await appendPdfs(st.bytes, await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+    const pdf = await openPdf(bytes);
+    const pages = await pageSizes(pdf);
+    const names = [...(p.sheets ?? p.pages.map(() => guessFromName(p.fileName).drawing))];
+    while (names.length < p.pages.length) names.push('');
+    for (const a of added) for (let k = 0; k < a.pages; k++) names.push(`${guessFromName(a.name).drawing}${a.pages > 1 ? ` (${k + 1})` : ''}`);
+    void st.pdf?.loadingTask.destroy();
+    st.pdf = pdf; st.bytes = bytes; searchCache.clear(); ovCache.clear();
+    p.pages = pages; p.sheets = names.slice(0, pages.length);
+    if (!/_SET\.pdf$/i.test(p.fileName)) p.fileName = p.fileName.replace(/\.pdf$/i, '') + '_SET.pdf';
+    persist(); renderApp(); openSide('sheets');
+    toast(`Added ${added.reduce((s, a) => s + a.pages, 0)} sheet${added.reduce((s, a) => s + a.pages, 0) === 1 ? '' : 's'}. The set now has ${pages.length}.`);
+  } catch (e) { toast(`Could not add: ${(e as Error).message}`, 'bad'); } finally { setBusy(null); }
+}
+function saveSheetsDialog() {
+  const p = st.project; if (!p || !st.bytes) return;
+  const range = h('input', { class: 'in', value: String(st.page), placeholder: 'e.g. 1-3, 5', 'aria-label': 'Sheets' });
+  const marked = h('input', { type: 'checkbox', checked: true });
+  const err = h('p', { class: 'err', hidden: true });
+  const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'ss-t' },
+    h('div', { class: 'dlg-ico' }, icon('download', 22)), h('h2', { id: 'ss-t' }, 'Save sheets as a new PDF'),
+    h('p', { class: 'muted' }, `Which sheets? This set has ${p.pages.length}. Use commas and dashes, like 1-3, 5.`), range,
+    h('label', { class: 'check' }, marked, ' With the markups drawn in'), err,
+    h('div', { class: 'dlg-actions' },
+      on(h('button', { class: 'btn ghost', type: 'button' }, 'Cancel'), 'click', () => dlg.close()),
+      on(h('button', { class: 'btn primary', type: 'button' }, 'Save PDF'), 'click', async () => {
+        const pages = parseRange(range.value, p.pages.length);
+        if (!pages.length) { err.textContent = 'No sheet numbers found.'; err.hidden = false; return; }
+        dlg.close(); setBusy('Saving the sheets…');
+        try {
+          const src = marked.checked ? await exportMarkedPdf(st.bytes!, p, { includeLog: false, replaceExisting: !!p.imported, raster: rasterText }) : st.bytes!;
+          download(await extractPages(src, pages) as BlobPart, `${baseName()}_sheets-${range.value.replace(/[^\d-]+/g, '_')}.pdf`, 'application/pdf');
+          toast(`Saved ${pages.length} sheet${pages.length === 1 ? '' : 's'}.`);
+        } catch (e) { toast(`Could not save: ${(e as Error).message}`, 'bad'); } finally { setBusy(null); }
+      })));
+  on(dlg, 'close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal(); range.select();
+}
+function stampAllDialog() {
+  const p = st.project; if (!p) return;
+  const words = h('select', { class: 'in', 'aria-label': 'Stamp' }, ...[...STAMPS, ...myStamps()].map((x) => h('option', { value: x }, x)));
+  const corners: [Corner, string][] = [['tr', 'Top right'], ['br', 'Bottom right'], ['bl', 'Bottom left'], ['tl', 'Top left']];
+  let corner: Corner = 'tr';
+  const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Corner' }, ...corners.map(([c, l]) => on(h('button', { type: 'button', role: 'radio', class: `seg-b${c === corner ? ' on' : ''}` }, l), 'click', (e) => {
+    corner = c; seg.querySelectorAll('.seg-b').forEach((b) => b.classList.toggle('on', b === e.currentTarget));
+  })));
+  const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'sa-t' },
+    h('div', { class: 'dlg-ico' }, icon('stamp', 22)), h('h2', { id: 'sa-t' }, `Stamp all ${p.pages.length} sheet${p.pages.length === 1 ? '' : 's'}`),
+    h('p', { class: 'muted' }, 'Adds one stamp to every sheet, with today\'s date and your name. Undo removes them all at once.'),
+    h('div', { class: 'fld' }, h('label', {}, 'Wording'), words), h('div', { class: 'fld' }, h('label', {}, 'Corner'), seg),
+    h('div', { class: 'dlg-actions' },
+      on(h('button', { class: 'btn ghost', type: 'button' }, 'Cancel'), 'click', () => dlg.close()),
+      on(h('button', { class: 'btn primary', type: 'button' }, 'Stamp all'), 'click', () => {
+        const add = stampAll(p, words.value, corner, { author: st.author, color: st.color === COLORS[0] ? COLORS[2] : st.color, layer: st.layer || undefined });
+        commit([...p.markups, ...add]); dlg.close(); drawAll(); drawSide();
+        toast(`Stamped ${add.length} sheet${add.length === 1 ? '' : 's'}.`);
+      })));
+  on(dlg, 'close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+}
+
+function exportXlsx() {
+  const p = st.project; if (!p) return;
+  const log = logRows(p);
+  const sheets = [{ name: 'Markups', rows: log, widths: [6, 22, 7, 7, 11, 16, 12, 48, 22, 13, 16, 12, 12, 40] }];
+  if (takeoff(p.markups, scaleOf).length) sheets.push({ name: 'Take-off', rows: takeoffRows(p), widths: [26, 8, 13, 13, 13, 11, 13] });
+  download(xlsx(sheets) as BlobPart, `${baseName()}_markups.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  toast(`Excel workbook saved: ${p.markups.length} markup${p.markups.length === 1 ? '' : 's'}${sheets.length > 1 ? ' and the take-off' : ''}.`);
 }
 function exportCsv() { const p = st.project; if (p) download(logCsv(p), `${baseName()}_markup-log.csv`, 'text/csv;charset=utf-8'); }
 function exportTakeoff() { const p = st.project; if (p) download(takeoffCsv(p), `${baseName()}_take-off.csv`, 'text/csv;charset=utf-8'); }
 function exportJson() { const p = st.project; if (p) download(JSON.stringify(p, null, 1), `${baseName()}.planmark.json`, 'application/json'); }
 async function importJson() {
   const p = st.project; if (!p) return;
-  const f = await pickFile('.json,application/json'); if (!f) return;
+  const f = await pickFile('.json,.xfdf,application/json,application/vnd.adobe.xfdf'); if (!f) return;
+  if (/\.xfdf$/i.test(f.name) || (await f.slice(0, 200).text()).includes('<xfdf')) { await importXfdf(f); return; }
   try {
     const back = parseProject(await f.text(), p.pages.length);
     commit(back.markups);
@@ -318,7 +578,7 @@ const root = document.getElementById('app')!;
 function renderApp() {
   cancelMulti();
   root.replaceChildren(st.project ? workspace() : landing(), toastBox, busyEl);
-  if (st.project) requestAnimationFrame(() => { if (st.fit) fitWidth(); else void drawPage(); void drawThumbs(); });
+  if (st.project) requestAnimationFrame(() => { if (st.fit) fitWidth(); else void drawPage(); });
 }
 
 /* ---------- landing ---------- */
@@ -334,8 +594,8 @@ function landing(): HTMLElement {
   on(drop, 'drop', (e) => { e.preventDefault(); void openFile((e as DragEvent).dataTransfer?.files[0] ?? null); });
 
   const features: [IconName, string, string][] = [
-    ['cloud', 'Mark up', 'Clouds, arrows, text, pen and stamps. Every markup is numbered and logged.'],
-    ['area', 'Measure', 'Length, area and count at the sheet scale, or calibrate from any dimension.'],
+    ['cloud', 'Mark up', 'Clouds, callouts, shapes, text, stamps and symbols. Every markup is numbered and logged.'],
+    ['area', 'Measure', 'Length, polylength, area, perimeter, count and angle, metric or feet and inches.'],
     ['compare', 'Compare revisions', 'Open the next revision: markups carry over and every change gets clouded.'],
     ['download', 'Hand over', 'Marked PDF with the log page, plus the log for Excel.'],
   ];
@@ -345,14 +605,18 @@ function landing(): HTMLElement {
       h('nav', { 'aria-label': 'Vynoriq' }, h('a', { href: '../', class: 'nav-back' }, icon('prev', 16), 'All tools'), h('a', { href: '/', class: 'nav-home' }, 'Vynoriq'), h('a', { href: '/academy/' }, 'Academy'))),
     h('main', { class: 'land-main' },
       h('section', { class: 'land-copy' },
-        h('p', { class: 'kicker' }, 'Free · open source · works offline'),
+        h('p', { class: 'kicker' }, h('span', { class: 'ver-pill' }, `New: PlanMark ${VERSION}`), ' Free · open source · works on phones too'),
         h('h1', {}, 'Mark up, measure and compare construction drawings.'),
-        h('p', { class: 'lead' }, 'Redline shop drawings, take off lengths and areas, stamp sheets, and let PlanMark find what changed between revisions. Everything runs in your browser.'),
+        h('p', { class: 'lead' }, 'Clouds, callouts, stamps and symbols. Length, area, perimeter and count take-off. Layers, a Tool Chest, a markups list with comments, and revision compare. Everything runs in your browser.'),
         h('div', { class: 'cta' }, drop,
           on(h('button', { class: 'btn ghost wide', type: 'button' }, 'Try it on a sample drawing'), 'click', () => void openSample())),
         h('p', { class: 'small muted' }, 'No account. No upload. Your drawings stay on your device.')),
       h('section', { class: 'preview', 'aria-hidden': 'true' }, previewArt())),
     h('section', { class: 'feat' }, ...features.map(([ic, t, d]) => h('div', { class: 'feat-i' }, h('span', { class: 'feat-ico' }, icon(ic, 22)), h('b', {}, t), h('span', {}, d)))),
+    h('section', { class: 'news', 'aria-labelledby': 'news-h' },
+      h('div', { class: 'news-head' }, h('h2', { id: 'news-h' }, `New in PlanMark ${VERSION}`),
+        h('p', { class: 'muted' }, 'A bigger update to the free markup tool. Everything from 0.4 still works, and your saved markups open as before.')),
+      h('div', { class: 'news-grid' }, ...NEW_IN_2.map(([ic, t, d]) => h('div', { class: 'news-i' }, h('span', { class: 'feat-ico' }, icon(ic, 20)), h('b', {}, t), h('span', {}, d))))),
     h('footer', { class: 'foot' }, `${APP} ${VERSION} · MIT licence · Vynoriq Tools`));
 }
 
@@ -388,10 +652,10 @@ function previewArt(): SVGSVGElement {
 
 /* ---------- workspace refs ---------- */
 let viewer!: HTMLDivElement, sheet!: HTMLDivElement, canvas!: HTMLCanvasElement, overlay!: SVGSVGElement;
-let panel!: HTMLElement, dockEl!: HTMLElement, thumbsEl: HTMLElement | null = null;
+let panel!: HTMLElement, dockEl!: HTMLElement;
 let zoomLabel!: HTMLSpanElement, zoomFloatLabel: HTMLButtonElement | null = null, pageLabel: HTMLSpanElement | null = null;
 let statusTool!: HTMLSpanElement, statusXY!: HTMLSpanElement, statusScale!: HTMLButtonElement, statusSaved!: HTMLSpanElement, statusZoom!: HTMLSpanElement;
-let readout!: HTMLDivElement, hintEl!: HTMLDivElement, propColors!: HTMLElement, propWidth!: HTMLElement, propCloud!: HTMLElement, propStyle!: HTMLElement;
+let readout!: HTMLDivElement, hintEl!: HTMLDivElement, propColors!: HTMLElement, propWidth!: HTMLElement, propCloud!: HTMLElement, propStyle!: HTMLElement, propText!: HTMLElement;
 
 function setSaved(state: 'saving' | 'saved') {
   if (!statusSaved) return;
@@ -405,10 +669,12 @@ function toolButton(t: ToolDef): HTMLButtonElement {
   on(b, 'click', () => setTool(t.t));
   return b;
 }
-function setTool(t: Tool) {
+function setTool(t: Tool, keepPreset = false) {
+  if (t !== 'area') cutFor = null;
   cancelMulti();
   if (st.sheet !== 'none' && phone()) setSheet('none');
   st.tool = t;
+  if (!keepPreset && st.preset) { st.preset = null; st.presetName = ''; st.opacity = 1; st.fs = undefined; if (st.side === 'chest') drawSide(); }
   // Picking a drawing tool starts something new: the bar then sets up the next markup, not the old one.
   if (t !== 'select' && t !== 'pan' && st.selected) { st.selected = null; drawMarkups(); drawPanel(); drawDock(); }
   document.querySelectorAll<HTMLButtonElement>('.tool').forEach((b) => { const onn = b.dataset.tool === t; b.classList.toggle('on', onn); b.setAttribute('aria-pressed', String(onn)); });
@@ -424,15 +690,19 @@ function iconBtn(name: IconName, label: string, fn: () => void, cls = ''): HTMLB
 /* ---------- phone layout: bottom sheets ---------- */
 const phone = () => window.matchMedia('(max-width: 900px)').matches;
 let appEl: HTMLElement | null = null, dockBtn: HTMLButtonElement | null = null, panelBtn: HTMLButtonElement | null = null;
-function setSheet(which: 'none' | 'dock' | 'panel') {
+function setSheet(which: 'none' | 'dock' | 'panel' | 'side') {
   st.sheet = which;
   appEl?.classList.toggle('sheet-dock', which === 'dock');
   appEl?.classList.toggle('sheet-panel', which === 'panel');
+  appEl?.classList.toggle('sheet-side', which === 'side');
+  sideBtn?.classList.toggle('on', which === 'side');
+  sideBtn?.setAttribute('aria-pressed', String(which === 'side'));
+  if (which === 'side') { sideEl?.querySelectorAll<HTMLButtonElement>('.stab').forEach((b) => b.classList.toggle('on', b.dataset.side === st.side)); drawSide(); }
   panelBtn?.classList.toggle('on', which === 'panel');
   panelBtn?.setAttribute('aria-pressed', String(which === 'panel'));
   if (phone() && dockBtn) { dockBtn.classList.toggle('on', which === 'dock'); dockBtn.setAttribute('aria-pressed', String(which === 'dock')); }
 }
-function sheetTop(title: string, which: 'dock' | 'panel'): HTMLElement {
+function sheetTop(title: string, which: 'dock' | 'panel' | 'side'): HTMLElement {
   return h('div', { class: 'sheet-top' }, h('b', {}, title), iconBtn('close', 'Close', () => { if (st.sheet === which) setSheet('none'); }));
 }
 
@@ -472,6 +742,8 @@ function bindPinch() {
 }
 
 /* ---------- workspace ---------- */
+let sideEl!: HTMLElement, sideBody!: HTMLElement, ovCanvas!: HTMLCanvasElement, ovLegend!: HTMLElement, overlayBtn: HTMLButtonElement | null = null;
+let unitsBtn!: HTMLButtonElement, sideBtn: HTMLButtonElement | null = null;
 function workspace(): HTMLElement {
   const p = st.project!;
   const multiPage = p.pages.length > 1;
@@ -480,11 +752,14 @@ function workspace(): HTMLElement {
   const title = h('header', { class: 'titlebar' },
     h('a', { class: 'back', href: '../', 'aria-label': 'Back to all tools', 'data-tip': 'All tools (your markups are saved)' }, icon('prev', 18), h('span', { class: 'hide-s' }, 'Tools')),
     h('a', { class: 'brand sm', href: './', 'aria-label': `${APP} home` }, brandMark(28), h('span', { class: 'brand-name' }, 'PlanMark')),
+    on(h('button', { class: 'ver', type: 'button', 'aria-label': `PlanMark ${VERSION}: what is new`, 'data-tip': 'What is new' }, VERSION), 'click', helpDialog),
     h('span', { class: 'tsep', 'aria-hidden': 'true' }),
     h('div', { class: 'docname' }, icon('file', 16), h('b', { title: p.fileName }, p.drawing || p.fileName), p.rev ? h('span', { class: 'rev' }, p.rev) : null),
     h('div', { class: 'grow' }),
+    h('span', { class: 'pm-pill', title: 'Your drawings are opened in this browser and never uploaded.' }, h('i', {}), 'On this device · no upload'),
     on(h('button', { class: 'btn ghost sm hide-s', type: 'button' }, icon('folder', 17), h('span', {}, 'Open')), 'click', () => void pickFile('application/pdf,.pdf').then(openFile)),
-    on(h('button', { class: 'btn ghost sm', type: 'button', 'aria-label': 'New revision', 'data-tip': 'Open the next revision: carry markups and find changes' }, icon('compare', 17), h('span', { class: 'hide-s' }, 'New revision')), 'click', () => void openRevision()),
+    compareMenu(),
+    iconBtn('help', 'Help and shortcuts  ?', helpDialog, 'hide-s'),
     exportMenu());
 
   // Properties bar (appearance + view)
@@ -492,15 +767,18 @@ function workspace(): HTMLElement {
   propWidth = h('div', { class: 'weights', role: 'radiogroup', 'aria-label': 'Line weight' });
   propCloud = h('div', { class: 'pgroup cloud-opts' });
   propStyle = h('div', { class: 'pgroup' });
+  propText = h('div', { class: 'pgroup' });
   fillAppearance();
   zoomLabel = h('span', { class: 'zl' }, '100%');
   pageLabel = multiPage ? h('span', { class: 'pl' }, '') : null;
+  overlayBtn = on(h('button', { class: `tg wide${st.overlay ? ' on' : ''}`, type: 'button', 'aria-pressed': String(st.overlay), 'data-tip': 'Overlay the other revision', hidden: !st.prevPdf }, icon('overlay', 17), h('span', {}, 'Overlay')), 'click', () => setOverlay(!st.overlay)) as HTMLButtonElement;
   const propbar = h('div', { class: 'propbar' },
     h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, 'Colour'), propColors),
     h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, 'Weight'), propWidth),
-    propStyle, propCloud,
+    propStyle, propText, propCloud,
     h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, 'Scale'), scaleControl()),
     h('div', { class: 'pgroup' }, iconBtn('undo', 'Undo  Ctrl+Z', doUndo), iconBtn('redo', 'Redo  Ctrl+Y', doRedo)),
+    h('div', { class: 'pgroup', hidden: !st.prevPdf }, overlayBtn),
     h('div', { class: 'grow' }),
     multiPage ? h('div', { class: 'pgroup' }, iconBtn('prev', 'Previous sheet  PgUp', () => goPage(st.page - 1)), pageLabel!, iconBtn('next', 'Next sheet  PgDn', () => goPage(st.page + 1))) : null,
     h('div', { class: 'pgroup' }, iconBtn('minus', 'Zoom out  -', () => zoomBy(1 / 1.25)), zoomLabel, iconBtn('plus', 'Zoom in  +', () => zoomBy(1.25)), iconBtn('fit', 'Fit width  0', () => { st.fit = true; fitWidth(); })));
@@ -514,11 +792,13 @@ function workspace(): HTMLElement {
 
   // Stage
   canvas = h('canvas', { class: 'pdf', 'aria-hidden': 'true' });
+  ovCanvas = h('canvas', { class: 'pdf ovc', 'aria-hidden': 'true', hidden: true });
   overlay = s('svg', { class: `ov${st.tool !== 'select' && st.tool !== 'pan' ? ' drawing' : ''}${st.tool === 'pan' ? ' panning' : ''}`, role: 'img', 'aria-label': 'Markups on the drawing' });
-  sheet = h('div', { class: 'sheet' }, canvas, overlay as unknown as Node);
+  sheet = h('div', { class: 'sheet' }, canvas, ovCanvas, overlay as unknown as Node);
   viewer = h('div', { class: 'viewer', tabindex: 0, 'aria-label': 'Drawing' }, sheet);
   readout = h('div', { class: 'readout', hidden: true, 'aria-hidden': 'true' });
   hintEl = h('div', { class: 'hint', role: 'status', 'aria-live': 'polite' });
+  ovLegend = h('div', { class: 'ov-legend', hidden: true });
   on(viewer, 'wheel', (e) => {
     const w = e as WheelEvent;
     if (w.ctrlKey || w.metaKey) { e.preventDefault(); zoomAt(w.deltaY < 0 ? 1.12 : 1 / 1.12, w.clientX, w.clientY); }
@@ -526,14 +806,13 @@ function workspace(): HTMLElement {
   bindPinch();
   bindDrawing();
   bindPan();
-  // Zoom buttons that stay on the drawing (the bar above scrolls off on phones).
   zoomFloatLabel = on(h('button', { class: 'zf-pct', type: 'button', 'aria-label': 'Fit the sheet to the screen', 'data-tip': 'Fit  0' }, '100%'), 'click', () => { st.fit = true; fitWidth(); }) as HTMLButtonElement;
   const zoomFloat = h('div', { class: 'zoomfloat', role: 'group', 'aria-label': 'Zoom' },
     iconBtn('minus', 'Zoom out', () => zoomBy(1 / 1.25)), zoomFloatLabel, iconBtn('plus', 'Zoom in', () => zoomBy(1.25)),
     h('span', { class: 'zf-sep', 'aria-hidden': 'true' }), iconBtn('fit', 'Fit to screen', () => { st.fit = true; fitWidth(); }));
-  const stage = h('div', { class: 'stage' }, viewer, hintEl, readout, zoomFloat);
+  const stage = h('div', { class: 'stage' }, viewer, hintEl, ovLegend, readout, zoomFloat);
 
-  thumbsEl = multiPage ? h('aside', { class: 'thumbs', 'aria-label': 'Sheets' }, h('div', { class: 'pane-h' }, icon('sheets', 16), h('b', {}, 'Sheets'), h('span', { class: 'count' }, String(p.pages.length)))) : null;
+  sideEl = sidePanel();
   panel = h('aside', { class: 'panel', 'aria-label': 'Properties' });
   dockEl = h('section', { class: `dock${st.dock ? '' : ' closed'}`, 'aria-label': 'Markups list' });
 
@@ -541,7 +820,8 @@ function workspace(): HTMLElement {
   statusTool = h('span', { class: 'st-tool' });
   statusXY = h('span', { class: 'st-xy' }, '–');
   statusScale = on(h('button', { class: 'st-btn', type: 'button', 'aria-label': 'Change scale' }), 'click', () => scaleSel?.focus()) as HTMLButtonElement;
-  statusZoom = h('span', {});
+  unitsBtn = on(h('button', { class: 'st-btn st-units', type: 'button', 'aria-label': 'Switch units', 'data-tip': 'Switch metric / feet and inches' }), 'click', toggleUnits) as HTMLButtonElement;
+  statusZoom = h('span', { class: 'st-zoom' });
   statusSaved = h('span', { class: 'st-saved ok' }, 'Saved in this browser');
   st.sheet = 'none';
   const dBtn = on(h('button', { class: `st-btn${st.dock && !phone() ? ' on' : ''}`, type: 'button', 'aria-pressed': String(st.dock && !phone()) }, icon('list', 15), h('span', {}, 'Markups')), 'click', () => {
@@ -551,13 +831,450 @@ function workspace(): HTMLElement {
     requestAnimationFrame(() => { if (st.fit) fitWidth(); });
   }) as HTMLButtonElement;
   dockBtn = dBtn;
+  sideBtn = on(h('button', { class: 'st-btn mob-only', type: 'button', 'aria-pressed': 'false' }, icon('chest', 15), h('span', {}, 'Panels')), 'click', () => setSheet(st.sheet === 'side' ? 'none' : 'side')) as HTMLButtonElement;
   panelBtn = on(h('button', { class: 'st-btn mob-only', type: 'button', 'aria-pressed': 'false' }, icon('select', 15), h('span', {}, 'Details')), 'click', () => setSheet(st.sheet === 'panel' ? 'none' : 'panel')) as HTMLButtonElement;
-  const status = h('footer', { class: 'statusbar' }, statusTool, h('span', { class: 'grow' }), statusXY, statusScale, statusZoom, statusSaved, panelBtn, dBtn);
+  const status = h('footer', { class: 'statusbar' }, statusTool, h('span', { class: 'grow' }), statusXY, statusScale, unitsBtn, statusZoom, statusSaved,
+    h('span', { class: 'st-ver hide-s' }, `PlanMark ${VERSION}`), sideBtn, panelBtn, dBtn);
 
-  const app = appEl = h('div', { class: `app${multiPage ? ' has-thumbs' : ''}` }, title, propbar,
-    h('div', { class: 'main' }, rail, thumbsEl, h('div', { class: 'center' }, stage, dockEl), panel), status);
-  drawPanel(); drawDock(); showHint(); updateStatus();
+  const app = appEl = h('div', { class: `app${st.sideOpen ? ' side-open' : ''}` }, title, propbar,
+    h('div', { class: 'main' }, rail, sideEl, h('div', { class: 'center' }, stage, dockEl), panel), status);
+  drawPanel(); drawDock(); showHint(); updateStatus(); drawSide();
   return app;
+}
+
+/* ---------- 2.0 side panel: sheets, Tool Chest, layers, bookmarks, search ---------- */
+const SIDE_TABS: [SideTab, IconName, string][] = [['sheets', 'sheets', 'Sheets'], ['chest', 'chest', 'Tool Chest'], ['layers', 'layers', 'Layers'], ['bookmarks', 'bookmark', 'Bookmarks'], ['search', 'search', 'Search']];
+function sidePanel(): HTMLElement {
+  const tabs = h('div', { class: 'side-tabs', role: 'tablist', 'aria-label': 'Panels', 'aria-orientation': 'vertical' },
+    ...SIDE_TABS.map(([t, ic, label]) => on(h('button', { class: `stab${st.side === t && st.sideOpen ? ' on' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(st.side === t), 'data-side': t, 'aria-label': label, 'data-tip': label }, icon(ic, 19), h('span', { class: 'stab-l' }, label)), 'click', () => openSide(t, st.side !== t || !st.sideOpen))));
+  sideBody = h('div', { class: 'side-body', role: 'tabpanel' });
+  return h('aside', { class: 'side', 'aria-label': 'Panels' }, tabs, sideBody);
+}
+function openSide(t: SideTab, open = true) {
+  st.side = t;
+  if (!phone()) { st.sideOpen = open; store.set('pm_side', open ? '1' : '0'); appEl?.classList.toggle('side-open', open); requestAnimationFrame(() => { if (st.fit) fitWidth(); }); }
+  else if (st.sheet !== 'side') setSheet('side');
+  sideEl.querySelectorAll<HTMLButtonElement>('.stab').forEach((b) => { const onn = b.dataset.side === t && (st.sideOpen || phone()); b.classList.toggle('on', onn); b.setAttribute('aria-selected', String(b.dataset.side === t)); });
+  drawSide();
+  if (t === 'search') requestAnimationFrame(() => sideBody.querySelector<HTMLInputElement>('input[type=search]')?.focus());
+}
+function drawSide() {
+  if (!sideBody || !st.project) return;
+  const title = SIDE_TABS.find((x) => x[0] === st.side)![2];
+  const body = st.side === 'sheets' ? sheetsPane() : st.side === 'chest' ? chestPane() : st.side === 'layers' ? layersPane() : st.side === 'bookmarks' ? bookmarksPane() : searchPane();
+  sideBody.replaceChildren(sheetTop(title, 'side'), h('div', { class: 'pane-h' }, icon(SIDE_TABS.find((x) => x[0] === st.side)![1], 16), h('b', {}, title)), body);
+}
+
+/* Sheets */
+const thumbCache = new WeakMap<PDFDocumentProxy, Map<number, string>>();
+function sheetsPane(): HTMLElement {
+  const pdf = st.pdf!, p = st.project!;
+  const list = h('ol', { class: 'thumb-list' });
+  const cache = thumbCache.get(pdf) ?? new Map<number, string>(); thumbCache.set(pdf, cache);
+  const n = Math.min(pdf.numPages, 300);
+  const counts = new Map<number, number>(); for (const m of p.markups) counts.set(m.page, (counts.get(m.page) ?? 0) + 1);
+  for (let i = 1; i <= n; i++) {
+    const img = h('img', { class: 'thumb-c', alt: '', ...(cache.get(i) ? { src: cache.get(i) } : {}) });
+    const c = counts.get(i);
+    const b = on(h('button', { class: `thumb${i === st.page ? ' on' : ''}`, type: 'button', 'data-page': i, 'aria-label': `Sheet ${i}` }, img,
+      h('span', {}, h('i', { class: 'sh-name' }, p.sheets?.[i - 1] ? `${i} · ${p.sheets[i - 1]}` : String(i)), c ? h('em', {}, `${c} markup${c === 1 ? '' : 's'}`) : null)), 'click', () => { goPage(i); if (phone()) setSheet('none'); });
+    list.append(h('li', {}, b));
+  }
+  void (async () => {
+    for (let i = 1; i <= n; i++) {
+      if (cache.has(i)) continue;
+      if (st.pdf !== pdf) return;
+      try {
+        const page = await pdf.getPage(i);
+        const vp = page.getViewport({ scale: 1 });
+        const v2 = page.getViewport({ scale: 180 / vp.width });
+        const c = h('canvas', {}); c.width = Math.round(v2.width); c.height = Math.round(v2.height);
+        await page.render({ canvas: c, viewport: v2 }).promise;
+        cache.set(i, c.toDataURL('image/jpeg', 0.8));
+        const img = list.querySelectorAll<HTMLImageElement>('img')[i - 1]; if (img) img.src = cache.get(i)!;
+      } catch { /* thumbnail is optional */ }
+    }
+  })();
+  return h('div', { class: 'side-pane' },
+    h('div', { class: 'chest-acts' },
+      on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'Join more PDFs to this set' }, icon('plus', 15), 'Add PDFs'), 'click', () => void addPdfs()),
+      on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'Save some sheets as a new PDF' }, icon('download', 15), 'Save sheets'), 'click', saveSheetsDialog),
+      on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'Put the same stamp on every sheet' }, icon('stamp', 15), 'Stamp all'), 'click', stampAllDialog),
+      n > 1 && pageScale() ? on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': `Use ${ratioLabel(pageScale()!)} on every sheet` }, icon('calibrate', 15), 'Scale to all'), 'click', () => setScale(pageScale(), true)) : null),
+    n > 1 ? null : h('p', { class: 'small muted pnote' }, 'This drawing has one sheet. Add PDFs to work on a whole set.'), list);
+}
+
+/* Tool Chest */
+function myChest(): ChestItem[] { try { return parseChest(store.get('pm_chest') ?? '[]'); } catch { return []; } }
+function saveChest(items: ChestItem[]) { store.set('pm_chest', JSON.stringify(items)); }
+function applyChest(item: ChestItem) {
+  const t = item.tool as Tool;
+  setTool(t, true);
+  const pr = item.props;
+  st.preset = pr; st.presetName = item.name;
+  if (pr.color) st.color = pr.color;
+  st.width = pr.w ?? st.width; st.fill = !!pr.fill; st.dash = !!pr.dash; st.opacity = pr.opacity ?? 1; st.fs = pr.fs;
+  if (pr.arc) st.arc = pr.arc;
+  if (pr.symbol) st.symbol = pr.symbol;
+  fillAppearance(); showHint(); drawSide();
+  if (phone()) setSheet('none');
+  toast(`Tool ready: ${item.name}. Draw on the sheet.`);
+}
+function symbolGlyph(id: string, size = 30): SVGSVGElement {
+  const m: Markup = { ...GLYPH, kind: 'symbol', symbol: id, pts: [[2, 2], [22, 22]], color: 'currentColor' };
+  const g = s('svg', { viewBox: '0 0 24 24', width: size, height: size, 'aria-hidden': 'true', class: 'sym-g' });
+  g.append(s('path', { d: toSvgD(shapePath(m)), fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  const sol = symbolSolid(m); if (sol.length) g.append(s('path', { d: toSvgD(sol), fill: 'currentColor' }));
+  const t = symbolText(m); if (t) g.append(s('text', { x: t.x, y: t.y + t.size * 0.35, 'text-anchor': 'middle', 'font-size': t.size, 'font-weight': 700, fill: 'currentColor', 'font-family': 'Arial' }, t.text));
+  return g;
+}
+function chestPane(): HTMLElement {
+  const mine = myChest();
+  const cur = sel();
+  const itemBtn = (it: ChestItem, removable: boolean) => {
+    const def = ALL_TOOLS.find((x) => x.t === it.tool);
+    const active = st.presetName === it.name && st.tool === it.tool;
+    return h('div', { class: `chest-i${active ? ' on' : ''}` },
+      on(h('button', { class: 'chest-b', type: 'button', style: `--c:${it.props.color ?? st.color}` },
+        it.tool === 'symbol' && it.props.symbol ? symbolGlyph(it.props.symbol, 20) : icon(def?.icon ?? 'star', 18),
+        h('span', {}, h('b', {}, it.name), h('small', {}, [def?.label ?? it.tool, it.props.group, it.props.depth ? `${it.props.depth} mm` : ''].filter(Boolean).join(' · ')))), 'click', () => applyChest(it)),
+      removable ? iconBtn('close', `Remove ${it.name}`, () => { saveChest(myChest().filter((x) => x.id !== it.id)); drawSide(); }) : null);
+  };
+  const saveSel = on(h('button', { class: 'btn ghost xs', type: 'button', disabled: !cur, 'data-tip': cur ? 'Save the selected markup as a tool' : 'Select a markup first' }, icon('plus', 15), 'Save selected'), 'click', () => { const m = sel(); if (m) saveToChest(m); });
+  const exp = on(h('button', { class: 'btn ghost xs', type: 'button', disabled: !mine.length }, icon('download', 15), 'Export'), 'click', () => download(chestFile(myChest()), 'planmark-tool-chest.json', 'application/json'));
+  const imp = on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('upload', 15), 'Import'), 'click', async () => {
+    const f = await pickFile('.json,application/json'); if (!f) return;
+    try { const add = parseChest(await f.text()); saveChest([...myChest(), ...add.filter((a) => !myChest().some((x) => x.id === a.id))]); drawSide(); toast(`Added ${add.length} tool${add.length === 1 ? '' : 's'} to your Tool Chest.`); }
+    catch (e) { toast((e as Error).message, 'bad'); }
+  });
+  const groups = ['Review', 'Drafting', 'Building services'] as const;
+  return h('div', { class: 'side-pane chest' },
+    st.preset ? h('div', { class: 'chest-cur' }, h('span', {}, 'Drawing with ', h('b', {}, st.presetName)), on(h('button', { class: 'linkish', type: 'button' }, 'Stop'), 'click', () => { st.preset = null; st.presetName = ''; showHint(); drawSide(); })) : null,
+    h('section', { class: 'chest-s' }, h('h3', {}, 'My tools'),
+      mine.length ? h('div', { class: 'chest-list' }, ...mine.map((it) => itemBtn(it, true))) : h('p', { class: 'small muted' }, 'Draw a markup the way you like it, select it, then save it here to reuse it.'),
+      h('div', { class: 'chest-acts' }, saveSel, imp, exp)),
+    h('section', { class: 'chest-s' }, h('h3', {}, 'Take-off and review'), h('div', { class: 'chest-list' }, ...BUILTIN_CHEST.map((it) => itemBtn(it, false)))),
+    ...groups.map((g) => h('section', { class: 'chest-s' }, h('h3', {}, `Symbols: ${g.toLowerCase()}`),
+      h('div', { class: 'sym-grid' }, ...SYMBOLS.filter((x) => x.group === g).map((x) => on(h('button', { class: `sym-b${st.tool === 'symbol' && st.symbol === x.id ? ' on' : ''}`, type: 'button', 'data-tip': x.label, 'aria-label': x.label, style: `--c:${st.color}` }, symbolGlyph(x.id)), 'click', () => {
+        applyChest({ id: `sym-${x.id}`, name: x.label, tool: 'symbol', props: { symbol: x.id } });
+      }))))),
+    h('section', { class: 'chest-s' }, h('h3', {}, 'Stamps'),
+      h('div', { class: 'chest-list' }, ...[...STAMPS, ...myStamps()].map((x) => itemBtn({ id: `st-${x}`, name: x, tool: 'stamp', props: { text: x } }, false)))));
+}
+function saveToChest(m: Markup) {
+  const name = h('input', { class: 'in', value: m.group || (m.kind === 'symbol' ? symbolDef(m.symbol).label : `${KIND_LABEL[m.kind]} ${COLOR_NAME[m.color] ?? ''}`.trim()), maxlength: 60, 'aria-label': 'Tool name' });
+  const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'ch-t' },
+    h('div', { class: 'dlg-ico' }, icon('chest', 22)), h('h2', { id: 'ch-t' }, 'Save to Tool Chest'),
+    h('p', { class: 'muted' }, 'Keeps the look, the wording and the take-off group, so the next one is one click.'), name,
+    h('div', { class: 'dlg-actions' },
+      on(h('button', { class: 'btn ghost', type: 'button' }, 'Cancel'), 'click', () => dlg.close()),
+      on(h('button', { class: 'btn primary', type: 'button' }, 'Save tool'), 'click', () => {
+        saveChest([...myChest(), chestFromMarkup(m, name.value)]); dlg.close(); drawSide(); toast(`Saved "${name.value.trim() || 'My tool'}" to your Tool Chest.`);
+      })));
+  on(name, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') (dlg.querySelector('.btn.primary') as HTMLButtonElement).click(); });
+  on(dlg, 'close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal(); name.select();
+}
+const COLOR_NAME: Record<string, string> = { '#e5242b': 'red', '#1f6feb': 'blue', '#0e9f6e': 'green', '#d97706': 'orange', '#7c3aed': 'purple', '#db2777': 'pink', '#0891b2': 'teal', '#111827': 'black' };
+
+/* Layers */
+function layerList(): string[] {
+  const p = st.project!;
+  return [DEFAULT_LAYER, ...(p.layers ?? []).map((l) => l.name).filter((n) => n !== DEFAULT_LAYER)];
+}
+function layerInfo(name: string) { return st.project!.layers?.find((l) => l.name === name); }
+function patchLayer(name: string, patch: { hidden?: boolean; locked?: boolean }) {
+  const p = st.project!;
+  const ls = [...(p.layers ?? [])];
+  const i = ls.findIndex((l) => l.name === name);
+  const next = { ...(i >= 0 ? ls[i]! : { name }), ...patch };
+  if (!next.hidden) delete next.hidden; if (!next.locked) delete next.locked;
+  if (i >= 0) ls[i] = next; else ls.push(next);
+  p.layers = ls; persist();
+}
+function layersPane(): HTMLElement {
+  const p = st.project!;
+  const counts = new Map<string, number>(); for (const m of p.markups) counts.set(layerName(m), (counts.get(layerName(m)) ?? 0) + 1);
+  const active = st.layer || DEFAULT_LAYER;
+  const rows = layerList().map((name) => {
+    const info = layerInfo(name);
+    const row = h('div', { class: `layer${active === name ? ' on' : ''}${info?.hidden ? ' off' : ''}` },
+      on(h('button', { class: 'layer-pick', type: 'button', 'aria-pressed': String(active === name), 'data-tip': 'New markups go on this layer' },
+        h('span', { class: 'radio', 'aria-hidden': 'true' }), h('b', {}, name), h('small', {}, String(counts.get(name) ?? 0))), 'click', () => { st.layer = name === DEFAULT_LAYER ? '' : name; drawSide(); }),
+      iconBtn(info?.hidden ? 'eyeOff' : 'eye', info?.hidden ? `Show ${name}` : `Hide ${name}`, () => { patchLayer(name, { hidden: !info?.hidden }); if (info?.hidden === undefined && st.selected && layerName(sel()!) === name) st.selected = null; drawAll(); drawSide(); }, info?.hidden ? 'dim' : ''),
+      iconBtn(info?.locked ? 'lock' : 'unlock', info?.locked ? `Unlock ${name}` : `Lock ${name}`, () => { patchLayer(name, { locked: !info?.locked }); drawSide(); }, info?.locked ? 'warnc' : 'dim'),
+      name !== DEFAULT_LAYER ? iconBtn('trash', `Delete layer ${name} (markups move to Default)`, () => {
+        commit(p.markups.map((m) => (layerName(m) === name ? { ...m, layer: undefined } : m)));
+        p.layers = (p.layers ?? []).filter((l) => l.name !== name); if (st.layer === name) st.layer = '';
+        persist(); drawAll(); drawSide();
+      }, 'dim') : h('span', { class: 'ib-sp' }));
+    return row;
+  });
+  const add = h('input', { class: 'in', placeholder: 'New layer, e.g. MEP comments', maxlength: 40, 'aria-label': 'New layer name' });
+  const doAdd = () => {
+    const v = add.value.trim(); if (!v) return;
+    if (layerList().includes(v)) { toast('That layer already exists.', 'bad'); return; }
+    p.layers = [...(p.layers ?? []), { name: v }]; st.layer = v; persist(); drawSide();
+    toast(`Layer "${v}" added. New markups go on it.`);
+  };
+  on(add, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') doAdd(); });
+  const m = sel();
+  return h('div', { class: 'side-pane' },
+    h('div', { class: 'layers' }, ...rows),
+    h('div', { class: 'stamp-add' }, add, on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('plus', 15), 'Add'), 'click', doAdd)),
+    m ? on(h('button', { class: 'btn ghost xs', type: 'button' }, `Move markup ${m.n} to ${active}`), 'click', () => { update(m.id, { layer: active === DEFAULT_LAYER ? undefined : active }); drawAll(); drawSide(); }) : null,
+    h('p', { class: 'small muted' }, 'Hidden layers are not drawn and are left out of the marked PDF. Locked layers cannot be changed.'));
+}
+
+/* Bookmarks */
+interface OutlineNode { title: string; page: number | null; kids: OutlineNode[] }
+const outlineCache = new WeakMap<PDFDocumentProxy, OutlineNode[]>();
+async function loadOutline(pdf: PDFDocumentProxy): Promise<OutlineNode[]> {
+  if (outlineCache.has(pdf)) return outlineCache.get(pdf)!;
+  type O = { title: string; dest: string | unknown[] | null; items: O[] };
+  const raw = (await pdf.getOutline().catch(() => null)) as O[] | null;
+  const walk = async (xs: O[], depth: number): Promise<OutlineNode[]> => Promise.all(xs.slice(0, 400).map(async (x) => {
+    let page: number | null = null;
+    try {
+      const dest = typeof x.dest === 'string' ? await pdf.getDestination(x.dest) : x.dest;
+      const ref = Array.isArray(dest) ? dest[0] : null;
+      if (ref && typeof ref === 'object') page = (await pdf.getPageIndex(ref as never)) + 1;
+      else if (typeof ref === 'number') page = ref + 1;
+    } catch { /* unresolved destination */ }
+    return { title: x.title, page, kids: depth < 4 ? await walk(x.items ?? [], depth + 1) : [] };
+  }));
+  const out = raw ? await walk(raw, 0) : [];
+  outlineCache.set(pdf, out);
+  return out;
+}
+function bookmarksPane(): HTMLElement {
+  const p = st.project!, pdf = st.pdf!;
+  const outlineBox = h('div', { class: 'outline' }, h('p', { class: 'small muted' }, 'Reading bookmarks…'));
+  void loadOutline(pdf).then((nodes) => {
+    const tree = (xs: OutlineNode[]): HTMLElement => h('ul', {}, ...xs.map((x) => h('li', {},
+      on(h('button', { class: 'bm', type: 'button', disabled: !x.page }, h('span', {}, x.title), x.page ? h('small', {}, String(x.page)) : null), 'click', () => { if (x.page) { goPage(x.page); if (phone()) setSheet('none'); } }),
+      x.kids.length ? tree(x.kids) : null)));
+    outlineBox.replaceChildren(nodes.length ? tree(nodes) : h('p', { class: 'small muted' }, 'This PDF has no bookmarks of its own.'));
+  });
+  const mine = p.bookmarks ?? [];
+  const name = h('input', { class: 'in', placeholder: `Name, e.g. Sheet ${st.page} – Level 2`, maxlength: 80, 'aria-label': 'Bookmark name' });
+  const add = () => { p.bookmarks = [...mine, { name: name.value.trim() || `Sheet ${st.page}`, page: st.page }]; persist(); drawSide(); };
+  on(name, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') add(); });
+  return h('div', { class: 'side-pane' },
+    h('section', { class: 'chest-s' }, h('h3', {}, 'My bookmarks'),
+      mine.length ? h('ul', { class: 'outline mine' }, ...mine.map((b, i) => h('li', { class: 'bm-row' },
+        on(h('button', { class: 'bm', type: 'button' }, h('span', {}, b.name), h('small', {}, String(b.page))), 'click', () => { goPage(b.page); if (phone()) setSheet('none'); }),
+        iconBtn('close', `Remove ${b.name}`, () => { p.bookmarks = mine.filter((_, j) => j !== i); persist(); drawSide(); }, 'dim')))) : null,
+      h('div', { class: 'stamp-add' }, name, on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('plus', 15), 'Add'), 'click', add))),
+    h('section', { class: 'chest-s' }, h('h3', {}, 'In the PDF'), outlineBox));
+}
+
+/* Search */
+const searchCache = new Map<number, TextItem[]>();
+let lastSearch: { q: string; hits: TextHit[] } = { q: '', hits: [] };
+async function pageText(i: number): Promise<TextItem[]> {
+  if (searchCache.has(i)) return searchCache.get(i)!;
+  const page = await st.pdf!.getPage(i);
+  const vp = page.getViewport({ scale: 1 });
+  const tc = await page.getTextContent();
+  const items: TextItem[] = [];
+  for (const it of tc.items as { str?: string; transform: number[]; width: number; height: number }[]) {
+    if (!it.str) continue;
+    const t = it.transform, m = vp.transform;
+    // viewport.transform x item.transform
+    const a = m[0]! * t[0]! + m[2]! * t[1]!, b = m[1]! * t[0]! + m[3]! * t[1]!, c = m[0]! * t[2]! + m[2]! * t[3]!, d = m[1]! * t[2]! + m[3]! * t[3]!;
+    const e = m[0]! * t[4]! + m[2]! * t[5]! + m[4]!, f = m[1]! * t[4]! + m[3]! * t[5]! + m[5]!;
+    const hgt = Math.hypot(c, d) || it.height || 8;
+    const horizontal = Math.abs(b) < Math.abs(a);
+    items.push(horizontal ? { str: it.str, x: e, y: f - hgt, w: it.width * Math.sign(a || 1), h: hgt } : { str: it.str, x: e - hgt, y: f - it.width, w: hgt, h: it.width });
+  }
+  searchCache.set(i, items);
+  return items;
+}
+function searchPane(): HTMLElement {
+  const q = h('input', { class: 'in search', type: 'search', placeholder: 'Find words on the drawing', 'aria-label': 'Search the drawing text', value: lastSearch.q });
+  const out = h('div', { class: 'results' });
+  const show = () => {
+    const hits = lastSearch.hits;
+    if (!lastSearch.q) { out.replaceChildren(h('p', { class: 'small muted' }, 'Searches the text inside the PDF: room names, tags, notes. Scanned drawings have no text to search.')); return; }
+    out.replaceChildren(
+      h('div', { class: 'res-h' }, h('b', {}, `${hits.length}${hits.length >= 500 ? '+' : ''} found`),
+        hits.length ? on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'Add a highlight markup on every result' }, icon('highlight', 15), 'Highlight all'), 'click', () => highlightHits(hits)) : null),
+      ...hits.slice(0, 300).map((x) => on(h('button', { class: 'res', type: 'button' }, h('small', {}, `Sheet ${x.page}`), h('span', {}, x.context)), 'click', () => showHit(x))));
+  };
+  const run = async () => {
+    const v = q.value.trim();
+    if (!v) { lastSearch = { q: '', hits: [] }; show(); return; }
+    out.replaceChildren(h('p', { class: 'small muted' }, 'Searching…'));
+    const hits: TextHit[] = [];
+    const n = st.pdf!.numPages;
+    for (let i = 1; i <= n && hits.length < 500; i++) {
+      try { hits.push(...searchItems(await pageText(i), v, i, 500 - hits.length)); } catch { /* page without text */ }
+    }
+    lastSearch = { q: v, hits }; show();
+  };
+  let t = 0;
+  on(q, 'input', () => { clearTimeout(t); t = window.setTimeout(() => void run(), 280); });
+  on(q, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { clearTimeout(t); void run(); } });
+  show();
+  return h('div', { class: 'side-pane' }, q, out);
+}
+function showHit(x: TextHit) {
+  st.flash = x;
+  if (phone()) setSheet('none');
+  if (x.page !== st.page) goPage(x.page); else drawMarkups();
+  requestAnimationFrame(() => scrollTo({ ...GLYPH, kind: 'rect', pts: [[x.x, x.y], [x.x + x.w, x.y + x.h]] }));
+  setTimeout(() => { if (st.flash === x) { st.flash = null; drawMarkups(); } }, 2600);
+}
+function highlightHits(hits: TextHit[]) {
+  const p = st.project!; let n = nextNumber(p.markups);
+  const add: Markup[] = hits.map((x) => ({ id: newId(), n: n++, kind: 'highlight', page: x.page, pts: [[x.x - 1, x.y - 1], [x.x + x.w + 1, x.y + x.h + 1]], note: `Search: ${lastSearch.q}`,
+    color: '#f5d90a', status: 'open', author: st.author, date: today(), source: 'manual', rev: p.rev, ...(st.layer ? { layer: st.layer } : {}) }));
+  commit([...p.markups, ...add]); drawAll(); drawSide();
+  toast(`Added ${add.length} highlight${add.length === 1 ? '' : 's'}. Undo with Ctrl+Z.`);
+}
+
+/* ---------- 2.0 compare: new revision and overlay ---------- */
+function compareMenu(): HTMLElement {
+  const menu = h('div', { class: 'menu', role: 'menu', hidden: true });
+  const item = (ic: IconName, label: string, hint: string, fn: () => void) =>
+    on(h('button', { class: 'mi', type: 'button', role: 'menuitem' }, icon(ic, 18), h('span', {}, h('b', {}, label), h('small', {}, hint))), 'click', () => { menu.hidden = true; fn(); });
+  menu.append(
+    item('compare', 'Open new revision…', 'Carry markups over and cloud what changed', () => void openRevision()),
+    item('overlay', 'Overlay another PDF…', 'Red = only in the other PDF, blue = only in this one', () => void pickOverlay()),
+    ...(st.project?.fileName === SAMPLE_NAME('P01') ? [item('star', 'Try it: sample revision P02', 'Carries the markups over and clouds the changes', () => {
+      void samplePdf('P02').then((b) => applyRevision(b, SAMPLE_NAME('P02'), { carry: true, find: true })).then(() => setOverlay(true));
+    })] : []),
+    ...(st.prevPdf ? [item('eye', st.overlay ? 'Hide overlay' : 'Show overlay', `Against ${st.prevName}`, () => setOverlay(!st.overlay))] : []));
+  const btn = h('button', { class: 'btn ghost sm', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Compare', 'data-tip': 'Compare revisions' }, icon('compare', 17), h('span', { class: 'hide-s' }, 'Compare'));
+  on(btn, 'click', (e) => {
+    e.stopPropagation();
+    const r = btn.getBoundingClientRect();
+    menu.style.top = `${r.bottom + 6}px`; menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden));
+  });
+  on(document, 'click', (e) => { if (!menu.contains(e.target as Node)) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+  return h('div', { class: 'menu-wrap' }, btn, menu);
+}
+async function pickOverlay() {
+  const f = await pickFile('application/pdf,.pdf'); if (!f) return;
+  if (!isPdf(f)) { toast('Please choose a PDF drawing.', 'bad'); return; }
+  setBusy('Opening the other PDF…');
+  try {
+    const other = await openPdf(new Uint8Array(await f.arrayBuffer()));
+    void st.prevPdf?.loadingTask.destroy();
+    st.prevPdf = other; st.prevName = guessFromName(f.name).rev || f.name;
+    ovCache.clear();
+    renderApp();
+    setOverlay(true);
+  } catch (e) { toast(`Could not open that PDF: ${(e as Error).message}`, 'bad'); } finally { setBusy(null); }
+}
+const ovCache = new Map<string, ImageData>();
+function setOverlay(v: boolean) {
+  st.overlay = v && !!st.prevPdf;
+  overlayBtn?.classList.toggle('on', st.overlay); overlayBtn?.setAttribute('aria-pressed', String(st.overlay));
+  void drawOverlay();
+}
+async function drawOverlay() {
+  if (!ovCanvas) return;
+  const hide = (msg?: string) => { ovCanvas.hidden = true; ovLegend.hidden = !msg; if (msg) ovLegend.replaceChildren(h('span', {}, msg), on(h('button', { class: 'linkish', type: 'button' }, 'Close'), 'click', () => setOverlay(false))); };
+  if (!st.overlay || !st.prevPdf || !st.pdf) { hide(); return; }
+  const prev = st.prevPdf, cur = st.pdf, pg = st.page;
+  if (pg > prev.numPages) { hide(`The other PDF has no sheet ${pg}.`); return; }
+  const key = `${pg}`;
+  let img = ovCache.get(key);
+  if (!img) {
+    ovLegend.hidden = false; ovLegend.replaceChildren(h('span', {}, 'Building the overlay…'));
+    const [pa, pb] = [await prev.getPage(pg), await cur.getPage(pg)];
+    const va = pa.getViewport({ scale: 1 }), vb = pb.getViewport({ scale: 1 });
+    if (Math.abs(va.width / va.height - vb.width / vb.height) > 0.01) { hide('The two sheets are different shapes, so they cannot be overlaid.'); return; }
+    const px = Math.min(2200, Math.round(vb.width * 2));
+    const [A, B] = await Promise.all([grayPage(pa, px), grayPage(pb, px)]);
+    if (A.w !== B.w || A.h !== B.h) { hide('The two sheets are different sizes.'); return; }
+    img = new ImageData(overlayRgba(A.g, B.g, A.w, A.h), A.w, A.h);
+    ovCache.set(key, img);
+  }
+  if (!st.overlay || st.page !== pg || st.prevPdf !== prev) return;
+  ovCanvas.width = img.width; ovCanvas.height = img.height;
+  ovCanvas.getContext('2d')!.putImageData(img, 0, 0);
+  ovCanvas.hidden = false;
+  ovLegend.hidden = false;
+  ovLegend.replaceChildren(h('i', { class: 'pm-lg r' }), h('span', {}, `Only in ${st.prevName}`), h('i', { class: 'pm-lg b' }), h('span', {}, 'Only in this revision'), h('i', { class: 'pm-lg g' }), h('span', {}, 'Same'),
+    on(h('button', { class: 'linkish', type: 'button' }, 'Close'), 'click', () => setOverlay(false)));
+}
+
+/* ---------- 2.0 snapshot ---------- */
+const SNAP_CSS = '.tagn{fill:#fff;font:700 8px Helvetica,Arial,sans-serif}.qty{font:700 9px Helvetica,Arial,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}.pick,.selbox,.handle{display:none}';
+async function snapshot(b: { x: number; y: number; w: number; h: number }) {
+  const pdf = st.pdf, p = st.project; if (!pdf || !p) return;
+  setBusy('Taking the snapshot…');
+  try {
+    const page = await pdf.getPage(st.page);
+    let sc = Math.min(4, 2000 / Math.max(b.w, b.h));
+    if (b.w * b.h * sc * sc > 12e6) sc = Math.sqrt(12e6 / (b.w * b.h));
+    const W = Math.max(1, Math.round(b.w * sc)), H = Math.max(1, Math.round(b.h * sc));
+    const c = h('canvas', {}); c.width = W; c.height = H;
+    const ctx = c.getContext('2d')!; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    const vp = page.getViewport({ scale: sc, offsetX: -b.x * sc, offsetY: -b.y * sc });
+    await page.render({ canvas: c, viewport: vp, background: '#ffffff' }).promise;
+    const svg = s('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${b.x} ${b.y} ${b.w} ${b.h}`, width: W, height: H });
+    svg.append(s('style', {}, SNAP_CSS));
+    const keep = st.selected; st.selected = null;
+    const hid = hiddenLayers(p);
+    for (const m of p.markups) if (m.page === st.page && !hid.has(layerName(m))) svg.append(markupNode(m));
+    st.selected = keep;
+    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+    const img = new Image(); img.src = url; await img.decode();
+    ctx.drawImage(img, 0, 0, W, H);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('The browser could not make the picture.');
+    snapshotDialog(blob, W, H);
+  } catch (e) { toast(`Snapshot failed: ${(e as Error).message}`, 'bad'); } finally { setBusy(null); drawMarkups(); }
+}
+function snapshotDialog(blob: Blob, W: number, H: number) {
+  const url = URL.createObjectURL(blob);
+  const canCopy = 'ClipboardItem' in window && !!navigator.clipboard?.write;
+  const dlg = h('dialog', { class: 'dlg wide', 'aria-labelledby': 'sn-t' },
+    h('h2', { id: 'sn-t' }, 'Snapshot'),
+    h('p', { class: 'muted' }, `${W} × ${H} pixels, with the markups. Paste it into an email, a report or a chat.`),
+    h('img', { class: 'snap-img', src: url, alt: 'Snapshot of the selected area' }),
+    h('div', { class: 'dlg-actions' },
+      on(h('button', { class: 'btn ghost', type: 'button' }, 'Close'), 'click', () => dlg.close()),
+      canCopy ? on(h('button', { class: 'btn ghost', type: 'button' }, icon('copy', 16), 'Copy'), 'click', async () => {
+        try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Snapshot copied. Paste it anywhere.'); } catch { toast('The browser did not allow copying. Use Save instead.', 'bad'); }
+      }) : null,
+      on(h('button', { class: 'btn primary', type: 'button' }, icon('download', 16), 'Save PNG'), 'click', () => { download(blob, `${baseName()}_sheet${st.page}_snapshot.png`, 'image/png'); })));
+  on(dlg, 'close', () => { dlg.remove(); URL.revokeObjectURL(url); });
+  document.body.append(dlg); dlg.showModal();
+}
+
+/* ---------- 2.0 help and shortcuts ---------- */
+function helpDialog() {
+  const kb = (k: string, d: string) => h('li', {}, h('kbd', {}, k), h('span', {}, d));
+  const dlg = h('dialog', { class: 'dlg wide help', 'aria-labelledby': 'hp-t' },
+    h('div', { class: 'help-head' }, h('h2', { id: 'hp-t' }, `PlanMark ${VERSION}`), iconBtn('close', 'Close', () => dlg.close())),
+    h('h3', {}, 'New in this version'),
+    h('ul', { class: 'news-list' }, ...NEW_IN_2.map(([ic, t, d]) => h('li', {}, icon(ic, 17), h('span', {}, h('b', {}, t), ' ', d)))),
+    h('h3', {}, 'Tools'),
+    h('ul', { class: 'kbds three' }, ...ALL_TOOLS.map((t) => kb(t.key, t.label))),
+    h('h3', {}, 'Editing and view'),
+    h('ul', { class: 'kbds three' }, kb('Enter', 'Finish shape'), kb('Esc', 'Cancel / deselect'), kb('Backspace', 'Remove last point'), kb('Del', 'Delete markup'),
+      kb('Ctrl Z', 'Undo'), kb('Ctrl Y', 'Redo'), kb('Ctrl C / V', 'Copy / paste'), kb('Ctrl D', 'Duplicate'), kb('Arrows', 'Nudge (Shift = 10)'), kb('Shift', 'Straight / 45°'),
+      kb('Space', 'Hold to pan'), kb('Ctrl wheel', 'Zoom at cursor'), kb('+ / -', 'Zoom'), kb('0', 'Fit'), kb('PgUp / PgDn', 'Sheets'), kb('?', 'This help')),
+    h('h3', {}, 'On a phone or tablet'),
+    h('p', { class: 'muted' }, 'Pinch with two fingers to zoom and move. Tap a tool, then tap or drag on the sheet. Panels, Details and Markups open from the bar at the bottom.'),
+    h('p', { class: 'small muted' }, 'Your drawings never leave this device. PlanMark is free and open source (MIT).'));
+  on(dlg, 'close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+}
+
+/* ---------- 2.0 units ---------- */
+function toggleUnits() {
+  const p = st.project; if (!p) return;
+  p.units = getUnits() === 'imperial' ? undefined : 'imperial';
+  setUnits(p.units); persist();
+  fillScale(); drawAll(); updateStatus(); showHint(); drawSide();
+  toast(p.units === 'imperial' ? 'Showing feet and inches. Architectural scales are in the Scale menu.' : 'Showing metric: mm, m and m².');
 }
 
 function exportMenu(): HTMLElement {
@@ -565,11 +1282,14 @@ function exportMenu(): HTMLElement {
   const item = (ic: IconName, label: string, hint: string, fn: () => void) =>
     on(h('button', { class: 'mi', type: 'button', role: 'menuitem' }, icon(ic, 18), h('span', {}, h('b', {}, label), h('small', {}, hint))), 'click', () => { menu.hidden = true; fn(); });
   menu.append(
-    item('file', 'Marked PDF', 'Drawing with markups and the log page', () => void exportPdf()),
-    item('list', 'Markup log for Excel', 'CSV, one row per markup', exportCsv),
-    item('area', 'Take-off sheet for Excel', 'Totals per group: length, area, volume, count', exportTakeoff),
+    item('file', 'Marked PDF…', 'Flattened markups, log page, comments, or editable', exportPdfDialog),
+    item('table', 'Excel workbook (.xlsx)', 'Markups list and take-off on two sheets', exportXlsx),
+    item('list', 'Summary PDF', 'Markups list and take-off totals, no drawing', () => void exportSummary()),
+    item('list', 'Markup log (CSV)', 'One row per markup, for any spreadsheet', exportCsv),
+    item('area', 'Take-off (CSV)', 'Totals per group: length, area, volume, count', exportTakeoff),
     item('download', 'Save markups', 'A small file to continue later or share', exportJson),
-    item('folder', 'Open saved markups', 'Load a markups file onto this drawing', () => void importJson()));
+    item('comment', 'Markups for other PDF programs (.xfdf)', 'Import them there with Import comments / markups', () => void exportXfdf()),
+    item('folder', 'Open saved markups', 'A PlanMark .json file or an .xfdf from another program', () => void importJson()));
   const btn = h('button', { class: 'btn primary sm', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Export' }, icon('download', 17), h('span', { class: 'hide-s' }, 'Export'));
   on(btn, 'click', (e) => {
     e.stopPropagation();
@@ -587,11 +1307,25 @@ function fillAppearance() {
   const m = sel();
   const color = m?.color ?? st.color;
   const width = m ? strokeOf(m) : st.width ?? 1.4;
+  const setColor = (c: string) => { st.color = c; const x = sel(); if (x && !isLocked(x)) update(x.id, { color: c }); fillAppearance(); drawPanel(); drawDock(); };
+  const custom = !(COLORS as readonly string[]).includes(color);
+  const pickIn = h('input', { type: 'color', class: 'sw-in', value: color, 'aria-label': 'Any colour' });
+  on(pickIn, 'change', () => setColor(pickIn.value.toLowerCase()));
+  const picker = h('label', { class: `sw-pick${custom ? ' on' : ''}`, 'data-tip': 'Any colour', ...(custom ? { style: `--c:${color}` } : {}) }, pickIn);
   propColors.replaceChildren(...COLORS.map((c) => {
-    const b = h('button', { class: `sw${color === c ? ' on' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(color === c), 'aria-label': `Colour ${c}`, style: `--c:${c}` });
-    on(b, 'click', () => { st.color = c; const x = sel(); if (x) update(x.id, { color: c }); fillAppearance(); drawPanel(); drawDock(); });
+    const b = h('button', { class: `sw${color === c ? ' on' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(color === c), 'aria-label': `Colour ${COLOR_NAME[c] ?? c}`, style: `--c:${c}` });
+    on(b, 'click', () => setColor(c));
     return b;
-  }));
+  }), picker);
+  // Opacity and text size (2.0)
+  const opa = m ? m.opacity ?? 1 : st.opacity;
+  const opSel = h('select', { class: 'mini-sel', 'aria-label': 'Opacity', 'data-tip': 'Opacity' }, ...[1, 0.75, 0.5, 0.25].map((v) => h('option', { value: String(v), selected: Math.abs(opa - v) < 0.06 }, `${Math.round(v * 100)}%`)));
+  on(opSel, 'change', () => { const v = Number(opSel.value); const x = sel(); if (x && !isLocked(x)) update(x.id, { opacity: v < 1 ? v : undefined }); else st.opacity = v; drawPanel(); });
+  const textKind = m ? (m.kind === 'text' || m.kind === 'callout' || !!m.label) : (st.tool === 'text' || st.tool === 'callout' || st.tool === 'cloud-plus');
+  const fsv = m ? fsOf(m) : st.fs ?? 11;
+  const fsSel = h('select', { class: 'mini-sel', 'aria-label': 'Text size', 'data-tip': 'Text size' }, ...TEXT_SIZES.map((v) => h('option', { value: String(v), selected: v === fsv }, `${v} pt`)));
+  on(fsSel, 'change', () => { const v = Number(fsSel.value); const x = sel(); if (x && !isLocked(x)) update(x.id, { fs: v === 11 ? undefined : v }); else st.fs = v === 11 ? undefined : v; drawPanel(); });
+  propText.replaceChildren(h('span', { class: 'plabel' }, 'Opacity'), opSel, ...(textKind ? [h('span', { class: 'plabel' }, 'Text'), fsSel] : []));
   propWidth.replaceChildren(...WIDTHS.map((wd) => {
     const onn = Math.abs(width - wd.v) < 0.3;
     const b = h('button', { class: `wt${onn ? ' on' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(onn), 'aria-label': wd.label, 'data-tip': wd.label },
@@ -668,10 +1402,14 @@ function fillScale() {
   const cur = pageScale();
   const label = cur ? ratioLabel(cur) : '';
   const std = RATIOS.find((r) => `1:${r}` === label);
+  const ratio = cur ? cur / scaleFromRatio(1) : 0;
+  const arch = ARCH_SCALES.find((a) => Math.abs(a.ratio - ratio) / a.ratio < 0.005);
+  const metric = h('optgroup', { label: 'Metric' }, ...RATIOS.map((r) => h('option', { value: String(r), selected: std === r }, `1:${r}`)));
+  const imperial = h('optgroup', { label: 'Feet and inches' }, ...ARCH_SCALES.map((a) => h('option', { value: String(a.ratio), selected: arch === a }, a.label)));
   scaleSel.replaceChildren(
     h('option', { value: '', selected: !cur }, 'Not set'),
-    ...(cur && !std ? [h('option', { value: 'custom', selected: true, disabled: true }, `${label} calibrated`)] : []),
-    ...RATIOS.map((r) => h('option', { value: String(r), selected: std === r }, `1:${r}`)),
+    ...(cur && !std && !arch ? [h('option', { value: 'custom', selected: true, disabled: true }, `${label} calibrated`)] : []),
+    ...(getUnits() === 'imperial' ? [imperial, metric] : [metric, imperial]),
     h('option', { value: 'cal' }, 'Calibrate…'));
   scaleSel.classList.toggle('unset', !cur);
 }
@@ -683,8 +1421,9 @@ function setScale(v: number | undefined, allSheets = false) {
   if (v) toast(`Scale set to ${ratioLabel(v)}${allSheets && p.pages.length > 1 ? ' on all sheets' : ''}.`);
 }
 function calibrateDialog(a: Pt, b: Pt) {
-  const len = h('input', { class: 'in', type: 'number', min: '0', step: 'any', inputmode: 'decimal', id: 'cal-len', required: true, placeholder: 'e.g. 6000' });
-  const unit = h('select', { class: 'in', 'aria-label': 'Unit' }, h('option', { value: '1' }, 'mm'), h('option', { value: '1000' }, 'm'));
+  const len = h('input', { class: 'in', type: 'number', min: '0', step: 'any', inputmode: 'decimal', id: 'cal-len', required: true, placeholder: getUnits() === 'imperial' ? 'e.g. 20' : 'e.g. 6000' });
+  const imp = getUnits() === 'imperial';
+  const unit = h('select', { class: 'in', 'aria-label': 'Unit' }, h('option', { value: '1', selected: !imp }, 'mm'), h('option', { value: '1000' }, 'm'), h('option', { value: '304.8', selected: imp }, 'ft'), h('option', { value: '25.4' }, 'in'));
   const all = h('input', { type: 'checkbox', checked: true });
   const err = h('p', { class: 'err', hidden: true });
   const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'cal-t' },
@@ -710,16 +1449,18 @@ function calibrateDialog(a: Pt, b: Pt) {
 /* ---------- hint + status ---------- */
 function showHint() {
   if (!hintEl) return;
-  const needScale = (st.tool === 'length' || st.tool === 'area') && !pageScale();
+  const needScale = ['length', 'area', 'polylength', 'perimeter'].includes(st.tool) && !pageScale();
   const kids: Node[] = [];
+  if (cutFor) kids.push(h('span', { class: 'hint-chip', style: '--c:#d97706' }, 'Cutout'), h('span', {}, 'Click round the part to take out.'));
+  if (st.preset && st.presetName) kids.push(h('span', { class: 'hint-chip', style: `--c:${st.color}` }, icon('chest', 14), st.presetName));
   if (needScale) kids.push(h('span', { class: 'hint-warn' }, 'Scale not set.'), h('span', {}, 'Choose it in the Scale menu or use Calibrate, then measure.'));
   if (multi) {
-    kids.push(h('span', {}, multi.kind === 'count' ? `${multi.pts.length} counted` : `${multi.pts.length} point${multi.pts.length === 1 ? '' : 's'}`));
+    kids.push(h('span', {}, multi.kind === 'count' ? `${multi.pts.length} counted` : multi.kind === 'angle' ? `${multi.pts.length} of 3 points` : `${multi.pts.length} point${multi.pts.length === 1 ? '' : 's'}`));
     kids.push(on(h('button', { class: 'btn primary xs', type: 'button' }, 'Finish'), 'click', finishMulti));
     kids.push(on(h('button', { class: 'btn ghost xs', type: 'button' }, 'Cancel'), 'click', () => { cancelMulti(); showHint(); }));
   }
   hintEl.replaceChildren(...kids);
-  hintEl.hidden = kids.length === 0;
+  hintEl.hidden = kids.length === 0 || (kids.length === 1 && !!st.preset && !multi && phone());
   hintEl.classList.toggle('warn', needScale);
   if (statusTool) statusTool.replaceChildren(icon(toolDef(st.tool).icon, 15), h('b', {}, toolDef(st.tool).label), h('span', {}, HINTS[st.tool]));
 }
@@ -729,11 +1470,13 @@ function updateStatus() {
   statusScale.textContent = sc ? `Scale ${ratioLabel(sc)}` : 'Scale not set';
   statusScale.classList.toggle('warn', !sc);
   statusZoom.textContent = `${Math.round(st.zoom * 100)}%`;
+  if (unitsBtn) unitsBtn.textContent = getUnits() === 'imperial' ? 'ft-in' : 'Metric';
   if (pageLabel) pageLabel.textContent = `${st.page} / ${st.project!.pages.length}`;
 }
 function fmtCoord(v: number): string {
   const sc = pageScale();
-  return sc ? `${((v * sc) / 1000).toFixed(2)} m` : `${Math.round(v)} pt`;
+  if (!sc) return `${Math.round(v)} pt`;
+  return getUnits() === 'imperial' ? feetInches(v * sc) : `${((v * sc) / 1000).toFixed(2)} m`;
 }
 
 /* ---------- click-by-click drawing (area, count) ---------- */
@@ -745,21 +1488,33 @@ function finishMulti() {
   if (!p || !m) return;
   multi = null; hover = null; hideReadout();
   const pts = simplify(m.pts, 2 / st.zoom);
-  const need = m.kind === 'count' ? 1 : m.kind === 'polyline' ? 2 : 3;
+  const need = m.kind === 'count' ? 1 : m.kind === 'polyline' || m.kind === 'polylength' ? 2 : 3;
   if (pts.length < need) {
     drawMarkups(); showHint();
-    toast(m.kind === 'count' ? 'Nothing counted.' : m.kind === 'polyline' ? 'A polyline needs at least two points.' : 'This shape needs at least three corners.', 'bad');
+    toast(m.kind === 'count' ? 'Nothing counted.' : m.kind === 'polyline' || m.kind === 'polylength' ? 'Click at least two points.' : m.kind === 'angle' ? 'An angle needs three points: arm, corner, arm.' : 'This shape needs at least three corners.', 'bad');
     return;
   }
-  const done = { ...m, pts };
+  if (cutFor) {
+    const id = cutFor; cutFor = null;
+    const target = p.markups.find((x) => x.id === id);
+    if (target) { commit(p.markups.map((x) => (x.id === id ? { ...x, holes: [...(x.holes ?? []), pts] } : x))); st.selected = id; setTool('select'); drawAll(); toast('Cutout taken off the area.'); }
+    return;
+  }
+  const done = { ...m, pts: m.kind === 'angle' ? m.pts.slice(0, 3) : pts };
   commit([...p.markups, done]);
   st.selected = done.id; drawAll(); showHint();
+}
+/** 2.1: id of the area that the next polygon is cut out of. */
+let cutFor: string | null = null;
+function startCutout(m: Markup) {
+  setTool('area'); cutFor = m.id; st.page !== m.page && goPage(m.page);
+  showHint(); toast(`Click round the part to take out of area ${m.n}. Double-click or Enter to finish.`);
 }
 
 /* ---------- copy / paste ---------- */
 function pasteCopy(src: Markup, offset = 14) {
   const p = st.project; if (!p) return;
-  const m: Markup = { ...src, id: newId(), n: nextNumber(p.markups), page: st.page, date: today(), source: 'manual', rev: p.rev, author: st.author || src.author, pts: move(src, offset, offset).pts };
+  const m: Markup = { ...src, id: newId(), n: nextNumber(p.markups), page: st.page, date: today(), source: 'manual', rev: p.rev, author: st.author || src.author, pts: move(src, offset, offset).pts, locked: undefined, replies: undefined };
   commit([...p.markups, m]);
   st.selected = m.id; drawAll();
 }
@@ -795,6 +1550,7 @@ function goPage(n: number) {
   const p = st.project!; if (n < 1 || n > p.pages.length) return;
   cancelMulti();
   st.page = n; st.selected = null;
+  if (st.flash && st.flash.page !== n) st.flash = null;
   if (st.fit) fitWidth(); else void drawPage();
   drawPanel(); drawDock(); markThumb();
 }
@@ -803,6 +1559,7 @@ function sizeSheet() {
   const { w, h: hh } = pageSize();
   sheet.style.width = `${w * st.zoom}px`; sheet.style.height = `${hh * st.zoom}px`;
   canvas.style.width = `${w * st.zoom}px`; canvas.style.height = `${hh * st.zoom}px`;
+  if (ovCanvas) { ovCanvas.style.width = `${w * st.zoom}px`; ovCanvas.style.height = `${hh * st.zoom}px`; }
   overlay.setAttribute('viewBox', `0 0 ${w} ${hh}`);
   overlay.setAttribute('width', String(w * st.zoom)); overlay.setAttribute('height', String(hh * st.zoom));
   if (zoomLabel) zoomLabel.textContent = `${Math.round(st.zoom * 100)}%`;
@@ -815,39 +1572,20 @@ async function drawPage() {
   sizeSheet();
   fillScale(); showHint(); updateStatus();
   drawMarkups();
+  // While the user keeps zooming, only stretch the current image (instant); draw the sharp page once they pause.
+  await new Promise((r) => setTimeout(r, 90));
+  if (seq !== drawSeq) return;
+  if (st.overlay) void drawOverlay();
   const page = await pdf.getPage(st.page);
   if (seq !== drawSeq) return;
-  try { await renderPage(page, canvas, st.zoom); } catch (e) { console.error(e); }
+  try { await renderPage(page, canvas, st.zoom, !!st.project?.imported); } catch (e) { console.error(e); }
 }
 let resizeT = 0;
 on(window, 'resize', () => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { if (st.project && st.fit) fitWidth(); }, 150); });
 
-/* ---------- sheet thumbnails ---------- */
-async function drawThumbs() {
-  const el = thumbsEl, pdf = st.pdf; if (!el || !pdf) return;
-  const list = h('ol', { class: 'thumb-list' });
-  el.append(list);
-  const n = Math.min(pdf.numPages, 200);
-  for (let i = 1; i <= n; i++) {
-    const c = h('canvas', { class: 'thumb-c' });
-    const b = on(h('button', { class: `thumb${i === st.page ? ' on' : ''}`, type: 'button', 'data-page': i, 'aria-label': `Sheet ${i}` }, c, h('span', {}, String(i))), 'click', () => goPage(i));
-    list.append(h('li', {}, b));
-  }
-  for (let i = 1; i <= n; i++) {
-    if (st.pdf !== pdf) return;
-    const c = list.querySelectorAll('canvas')[i - 1] as HTMLCanvasElement;
-    try {
-      const page = await pdf.getPage(i);
-      const vp = page.getViewport({ scale: 1 });
-      const sc = 160 / vp.width;
-      const v2 = page.getViewport({ scale: sc });
-      c.width = Math.round(v2.width); c.height = Math.round(v2.height);
-      await page.render({ canvas: c, viewport: v2 }).promise;
-    } catch { /* thumbnail is optional */ }
-  }
-}
+/* ---------- sheet thumbnails (now in the side panel) ---------- */
 function markThumb() {
-  thumbsEl?.querySelectorAll<HTMLButtonElement>('.thumb').forEach((b) => b.classList.toggle('on', Number(b.dataset.page) === st.page));
+  sideBody?.querySelectorAll<HTMLButtonElement>('.thumb').forEach((b) => b.classList.toggle('on', Number(b.dataset.page) === st.page));
 }
 
 /* ---------- markup rendering ---------- */
@@ -855,27 +1593,36 @@ const sel = () => st.project?.markups.find((m) => m.id === st.selected) ?? null;
 const scaleOf = (m: Markup) => st.project?.scales[String(m.page)];
 
 function markupNode(m: Markup, draft = false): SVGGElement {
-  const g = s('g', { class: `mk${m.id === st.selected ? ' sel' : ''}${m.status === 'void' ? ' void' : ''}${draft ? ' draft' : ''}`, 'data-id': m.id });
+  const g = s('g', { class: `mk${m.id === st.selected ? ' sel' : ''}${m.status === 'void' ? ' void' : ''}${draft ? ' draft' : ''}${isLocked(m) ? ' locked' : ''}`, 'data-id': m.id,
+    ...(m.opacity && m.opacity < 1 ? { opacity: m.opacity } : {}) });
   const w = strokeOf(m);
-  if (m.kind === 'stamp') {
+  const FS = fsOf(m);
+  if (m.kind === 'symbol') {
+    g.append(s('path', { d: toSvgD(shapePath(m)), fill: m.fill ? m.color : 'none', 'fill-opacity': 0.14, stroke: m.color, 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    const sol = symbolSolid(m); if (sol.length) g.append(s('path', { d: toSvgD(sol), fill: m.color }));
+    const t = symbolText(m);
+    if (t) g.append(s('text', { x: t.x, y: t.y + t.size * 0.35, 'text-anchor': 'middle', fill: m.color, 'font-size': t.size, 'font-weight': 700, 'font-family': "Helvetica, Arial, 'Noto Naskh Arabic', sans-serif" }, t.text));
+    const b = markupBox(m);
+    g.append(s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, class: 'pick', fill: 'transparent', stroke: 'none' }));
+  } else if (m.kind === 'stamp') {
     const b = stampBox(m);
     g.append(s('path', { d: toSvgD(shapePath(m)), fill: 'rgba(255,255,255,.88)', stroke: m.color, 'stroke-width': w }));
     let y = b.y + 5;
     for (const l of stampLines(m)) {
       y += l.size * 1.1;
-      g.append(s('text', { x: b.x + b.w / 2, y, 'text-anchor': 'middle', fill: m.color, 'font-size': l.size, 'font-weight': l.size > 10 ? 700 : 400, 'font-family': 'Helvetica, Arial, sans-serif' }, l.text || ' '));
+      g.append(s('text', { x: b.x + b.w / 2, y, 'text-anchor': 'middle', fill: m.color, 'font-size': l.size, 'font-weight': l.size > 10 ? 700 : 400, 'font-family': "Helvetica, Arial, 'Noto Naskh Arabic', sans-serif" }, l.text || ' '));
       y += l.size * 0.2;
     }
   } else if (m.kind === 'text') {
     const a = m.pts[0]!;
-    const t = s('text', { x: a[0], y: a[1], fill: m.color, 'font-size': TEXT_SIZE, 'font-family': 'Helvetica, Arial, sans-serif' });
-    (m.text ?? '').split('\n').forEach((line, i) => t.append(s('tspan', { x: a[0], dy: i === 0 ? 0 : TEXT_SIZE * 1.25 }, line || ' ')));
+    const t = s('text', { x: a[0], y: a[1], fill: m.color, 'font-size': FS, 'font-family': "Helvetica, Arial, 'Noto Naskh Arabic', sans-serif" });
+    (m.text ?? '').split('\n').forEach((line, i) => t.append(s('tspan', { x: a[0], dy: i === 0 ? 0 : FS * 1.25 }, line || ' ')));
     g.append(t);
   } else if (m.kind === 'highlight') {
     const d = toSvgD(shapePath(m));
     g.append(s('path', { d, fill: m.color, 'fill-opacity': 0.32, stroke: 'none', style: 'mix-blend-mode: multiply' }));
   } else {
-    const closed = m.kind === 'area' || m.kind === 'cloud' || m.kind === 'rect' || m.kind === 'ellipse' || m.kind === 'polygon';
+    const closed = m.kind === 'area' || m.kind === 'cloud' || m.kind === 'rect' || m.kind === 'ellipse' || m.kind === 'polygon' || m.kind === 'perimeter';
     const tinted = m.kind === 'area' || m.kind === 'count' || (m.fill && FILLABLE.includes(m.kind));
     const d = toSvgD(shapePath(m));
     const attrs: Record<string, string | number> = { d, fill: m.kind === 'callout' ? '#fff' : tinted ? m.color : 'none', 'fill-opacity': m.kind === 'callout' ? 0.92 : m.kind === 'count' ? 0.35 : 0.14,
@@ -886,13 +1633,13 @@ function markupNode(m: Markup, draft = false): SVGGElement {
     if (nb) {
       const b = nb;
       if (m.kind === 'cloud') g.append(s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, fill: '#fff', 'fill-opacity': 0.92, stroke: m.color, 'stroke-width': w }));
-      const t = s('text', { x: b.x + 6, y: b.y + 4 + TEXT_SIZE * 0.85, fill: m.color, 'font-size': TEXT_SIZE, 'font-family': 'Helvetica, Arial, sans-serif' });
-      (m.text ?? '').split('\n').forEach((line, i) => t.append(s('tspan', { x: b.x + 6, dy: i === 0 ? 0 : TEXT_SIZE * 1.25 }, line || ' ')));
+      const t = s('text', { x: b.x + 6, y: b.y + 4 + FS * 0.85, fill: m.color, 'font-size': FS, 'font-family': "Helvetica, Arial, 'Noto Naskh Arabic', sans-serif" });
+      (m.text ?? '').split('\n').forEach((line, i) => t.append(s('tspan', { x: b.x + 6, dy: i === 0 ? 0 : FS * 1.25 }, line || ' ')));
       g.append(t);
     }
     g.append(s('path', { d, class: 'pick', fill: closed || m.kind === 'callout' ? 'transparent' : 'none', stroke: 'transparent', 'stroke-width': 10 }));
   }
-  const q = MEASURE_KINDS.includes(m.kind) && (m.kind !== 'area' || m.pts.length > 2) && !draft ? quantity(m, scaleOf(m)) : null;
+  const q = MEASURE_KINDS.includes(m.kind) && ((m.kind !== 'area' && m.kind !== 'perimeter') || m.pts.length > 2) && !draft ? quantity(m, scaleOf(m)) : null;
   if (q) {
     const [x, y] = labelAnchor(m);
     g.append(s('text', { x, y, class: `qty${Number.isNaN(q.value) ? ' none' : ''}`, fill: m.color, 'text-anchor': m.kind === 'count' ? 'start' : 'middle', 'font-size': 9 }, q.text));
@@ -911,11 +1658,21 @@ function markupNode(m: Markup, draft = false): SVGGElement {
   return g;
 }
 
+/* 29 Nov (smoothness): pointer moves fire faster than the screen refreshes; redraw at most once per frame. */
+let rafDraw = 0, rafDraft: Markup | undefined;
+function drawSoon(draft?: Markup) {
+  rafDraft = draft;
+  if (!rafDraw) rafDraw = requestAnimationFrame(() => { rafDraw = 0; drawMarkups(rafDraft); });
+}
 function drawMarkups(draft?: Markup) {
+  if (rafDraw) { cancelAnimationFrame(rafDraw); rafDraw = 0; }   // a direct redraw replaces any pending frame
   if (!overlay || !st.project) return;
   if (!draft && multi) draft = hover && multi.kind !== 'count' ? { ...multi, pts: [...multi.pts, hover] } : multi;
-  const ms = st.project.markups.filter((m) => m.page === st.page);
-  overlay.replaceChildren(...ms.map((m) => markupNode(m)), ...(draft ? [markupNode(draft, true)] : []));
+  const hid = hiddenLayers(st.project);
+  const ms = st.project.markups.filter((m) => m.page === st.page && !hid.has(layerName(m)));
+  const f = st.flash && st.flash.page === st.page ? st.flash : null;
+  overlay.replaceChildren(...ms.map((m) => markupNode(m)), ...(draft ? [markupNode(draft, true)] : []),
+    ...(f ? [s('rect', { x: f.x - 3, y: f.y - 3, width: f.w + 6, height: f.h + 6, rx: 2, class: 'flash' })] : []));
 }
 function drawAll() { drawMarkups(); drawPanel(); drawDock(); fillAppearance(); }
 
@@ -925,13 +1682,15 @@ function liveText(m: Markup): string {
   const sc = scaleOf(m);
   const L = (v: number) => (sc ? formatLength(v * sc) : `${Math.round(v)} pt`);
   if (m.kind === 'length' || st.tool === 'calibrate' || m.kind === 'line' || m.kind === 'arrow') return L(pathLength(m.pts));
-  if (m.kind === 'polyline') return L(pathLength(m.pts));
+  if (m.kind === 'polyline' || m.kind === 'polylength') return L(pathLength(m.pts));
+  if (m.kind === 'perimeter') return L(pathLength(m.pts, m.pts.length > 2));
+  if (m.kind === 'angle') return m.pts.length >= 3 ? `${angleAt(m.pts[0]!, m.pts[1]!, m.pts[2]!).toFixed(1)}°` : L(pathLength(m.pts));
   if (m.kind === 'area' || m.kind === 'polygon' || (m.kind === 'cloud' && m.cloud === 'poly')) {
     if (m.pts.length < 3) return `${m.pts.length - 1 > 0 ? L(pathLength(m.pts)) : ''}`;
     return sc ? `${formatArea(polygonArea(m.pts) * sc * sc)}` : `${Math.round(polygonArea(m.pts))} pt²`;
   }
   if (m.kind === 'count') return `${m.pts.length} nr`;
-  if (m.kind === 'cloud' || m.kind === 'rect' || m.kind === 'ellipse' || m.kind === 'highlight') { const b = boxFrom(m.pts[0]!, m.pts[1]!); return `${L(b.w)} × ${L(b.h)}`; }
+  if (m.kind === 'cloud' || m.kind === 'rect' || m.kind === 'ellipse' || m.kind === 'highlight' || st.tool === 'snapshot') { const b = boxFrom(m.pts[0]!, m.pts[1]!); return `${L(b.w)} × ${L(b.h)}`; }
   return '';
 }
 function showReadout(m: Markup, e: PointerEvent) {
@@ -981,7 +1740,11 @@ function bindDrawing() {
     draft = null; drawMarkups();
   };
 
-  on(overlay, 'dblclick', (e) => { if (multi) { e.preventDefault(); finishMulti(); } });
+  on(overlay, 'dblclick', (e) => {
+    if (multi) { e.preventDefault(); finishMulti(); return; }
+    const m = sel();
+    if (st.tool === 'select' && m?.link && m.link !== st.page) { const to = m.link; goPage(to); toast(`Jumped to sheet ${to}.`); }
+  });
   on(overlay, 'pointerleave', () => { statusXY.textContent = '–'; if (!draft && !multi) hideReadout(); });
 
   on(overlay, 'pointerdown', (ev) => {
@@ -991,42 +1754,54 @@ function bindDrawing() {
     const proj = st.project!;
     if (st.tool === 'select') {
       const cur = sel();
-      if (cur && cur.page === st.page) {
+      if (cur && cur.page === st.page && !isLocked(cur)) {
         const i = handles(cur).findIndex(([x, y]) => Math.hypot(p[0] - x, p[1] - y) <= tol() + 2);
         if (i >= 0) { dragging = { id: cur.id, from: p, orig: cur, moved: false, handle: i }; overlay.setPointerCapture(e.pointerId); return; }
       }
-      const target = [...proj.markups].reverse().find((m) => m.page === st.page && hit(m, p, tol()));
+      const hid = hiddenLayers(proj), lockL = lockedLayers(proj);
+      const target = [...proj.markups].reverse().find((m) => m.page === st.page && !hid.has(layerName(m)) && !lockL.has(layerName(m)) && hit(m, p, tol()));
       st.selected = target?.id ?? null;
-      if (target) { dragging = { id: target.id, from: p, orig: target, moved: false, handle: -1 }; overlay.setPointerCapture(e.pointerId); }
+      if (target?.link && target.link !== st.page && (e.ctrlKey || e.metaKey)) { goPage(target.link); toast(`Jumped to sheet ${target.link}.`); return; }
+      if (target && !isLocked(target)) { dragging = { id: target.id, from: p, orig: target, moved: false, handle: -1 }; overlay.setPointerCapture(e.pointerId); }
       drawAll();
+      if (st.side === 'chest' || st.side === 'layers') drawSide();
       return;
     }
     e.preventDefault();
+    if (st.layer && lockedLayers(proj).has(st.layer)) { toast(`Layer "${st.layer}" is locked. Unlock it or pick another layer in Layers.`, 'bad'); return; }
     const kind: Kind = toolKind(st.tool);
     const shape: CloudShape = CLOUD_TOOLS[st.tool] ?? 'rect';
+    const pr = st.preset ?? {};
     const base: Markup = {
       id: newId(), n: nextNumber(proj.markups), kind, page: st.page, pts: [p, p], note: '', color: st.color, w: st.width,
       status: 'open', author: st.author, date: today(), source: 'manual', rev: proj.rev,
-      ...(kind === 'cloud' ? { cloud: shape, arc: st.arc, ...(st.tool === 'cloud-plus' ? { label: true, text: 'Note' } : {}) } : {}),
-      ...(FILLABLE.includes(kind) && st.fill ? { fill: true } : {}),
+      ...(kind === 'cloud' ? { cloud: shape, arc: st.arc, ...(st.tool === 'cloud-plus' ? { label: true, text: pr.text ?? 'Note' } : {}) } : {}),
+      ...((FILLABLE.includes(kind) || kind === 'symbol') && st.fill ? { fill: true } : {}),
       ...(st.dash && kind !== 'highlight' && kind !== 'text' && kind !== 'stamp' ? { dash: true } : {}),
+      ...(st.layer ? { layer: st.layer } : {}),
+      ...(st.opacity < 1 ? { opacity: st.opacity } : {}),
+      ...(st.fs && (kind === 'text' || kind === 'callout' || st.tool === 'cloud-plus') ? { fs: st.fs } : {}),
+      ...(kind === 'symbol' ? { symbol: st.symbol, ...(pr.text ? { text: pr.text } : {}) } : {}),
+      ...(MEASURE_KINDS.includes(kind) && pr.group ? { group: pr.group } : {}),
+      ...(depthLabel(kind) && pr.depth ? { depth: pr.depth } : {}),
     };
-    if (isMulti(kind, shape)) {
+    if (isMultiTool(st.tool)) {
       if (!multi) multi = { ...base, pts: [p] };
       else {
         const first = multi.pts[0]!;
-        if ((multi.kind === 'area' || multi.kind === 'polygon' || multi.kind === 'cloud') && multi.pts.length >= 3 && Math.hypot(p[0] - first[0], p[1] - first[1]) <= tol() + 3) { finishMulti(); return; }
+        if ((multi.kind === 'area' || multi.kind === 'polygon' || multi.kind === 'cloud' || multi.kind === 'perimeter') && multi.pts.length >= 3 && Math.hypot(p[0] - first[0], p[1] - first[1]) <= tol() + 3) { finishMulti(); return; }
         multi = { ...multi, pts: [...multi.pts, e.shiftKey && multi.kind !== 'count' ? snapAngle(multi.pts[multi.pts.length - 1]!, p) : p] };
+        if (multi.kind === 'angle' && multi.pts.length >= 3) { finishMulti(); return; }
       }
       showHint(); drawMarkups(); showReadout(multi, e);
       return;
     }
     overlay.setPointerCapture(e.pointerId);
-    if (kind === 'callout') { draft = { ...base, text: 'Note' }; drawMarkups(draft); return; }
+    if (kind === 'callout') { draft = { ...base, text: pr.text ?? 'Note' }; drawMarkups(draft); return; }
     if (kind === 'text' || kind === 'stamp') {
       draft = null;
       const by = st.author ? ` · ${st.author}` : '';
-      const m: Markup = { ...base, pts: [p], text: kind === 'text' ? 'Text' : `${STAMPS[0]}\n${today()}${by}` };
+      const m: Markup = { ...base, pts: [p], text: kind === 'text' ? pr.text ?? 'Text' : `${pr.text ?? STAMPS[0]}\n${today()}${by}` };
       commit([...proj.markups, m]);
       st.selected = m.id; drawAll(); focusField('text');
       return;
@@ -1040,7 +1815,7 @@ function bindDrawing() {
     if (pinching) return;
     const p = toPage(e);
     statusXY.textContent = `X ${fmtCoord(p[0])}   Y ${fmtCoord(p[1])}`;
-    if (multi) { hover = e.shiftKey && multi.kind !== 'count' && multi.pts.length ? snapAngle(multi.pts[multi.pts.length - 1]!, p) : p; drawMarkups(); showReadout(multi.kind !== 'count' ? { ...multi, pts: [...multi.pts, p] } : multi, e); return; }
+    if (multi) { hover = e.shiftKey && multi.kind !== 'count' && multi.pts.length ? snapAngle(multi.pts[multi.pts.length - 1]!, p) : p; drawSoon(); showReadout(multi.kind !== 'count' ? { ...multi, pts: [...multi.pts, p] } : multi, e); return; }
     if (dragging) {
       const dx = p[0] - dragging.from[0], dy = p[1] - dragging.from[1];
       if (!dragging.moved && Math.hypot(dx, dy) < 2 / st.zoom) return;
@@ -1048,14 +1823,14 @@ function bindDrawing() {
       const d = dragging, o = d.orig, proj = st.project!;
       const next = d.handle >= 0 ? setPoint(o, d.handle, [o.pts[d.handle]![0] + dx, o.pts[d.handle]![1] + dy]) : move(o, dx, dy);
       proj.markups = proj.markups.map((m) => (m.id === d.id ? next : m));
-      drawMarkups();
+      drawSoon();
       if (d.handle >= 0) { refreshDetailQty(); showReadout(next, e); }
       return;
     }
     if (!draft) return;
     const straight = e.shiftKey && (draft.kind === 'line' || draft.kind === 'arrow' || draft.kind === 'length' || draft.kind === 'callout' || st.tool === 'calibrate');
     draft = draft.kind === 'pen' ? { ...draft, pts: [...draft.pts, p] } : { ...draft, pts: [draft.pts[0]!, straight ? snapAngle(draft.pts[0]!, p) : p] };
-    drawMarkups(draft);
+    drawSoon(draft);
     showReadout(draft, e);
   });
 
@@ -1078,6 +1853,23 @@ function bindDrawing() {
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 10 / st.zoom) { drawMarkups(); toast('Drag along a longer dimension to calibrate.', 'bad'); return; }
       drawMarkups(m);
       calibrateDialog(a, b);
+      return;
+    }
+    if (st.tool === 'snapshot') {
+      const b = boxFrom(m.pts[0]!, m.pts[1]!);
+      drawMarkups();
+      if (Math.max(b.w, b.h) < 8 / st.zoom) { toast('Drag round the area you want to copy.', 'bad'); return; }
+      void snapshot(b);
+      return;
+    }
+    if (m.kind === 'symbol') {
+      const b = boxFrom(m.pts[0]!, m.pts[1]!);
+      const [x, y] = m.pts[0]!; const d = Math.max(14, 30 / Math.max(st.zoom, 0.5));
+      if (Math.max(b.w, b.h) < 6 / st.zoom) m = { ...m, pts: [[x - d / 2, y - d / 2], [x + d / 2, y + d / 2]] };
+      else { const side = Math.max(b.w, b.h); const a = m.pts[0]!, z = m.pts[1]!; m = { ...m, pts: [a, [a[0] + Math.sign(z[0] - a[0] || 1) * side, a[1] + Math.sign(z[1] - a[1] || 1) * side]] }; }
+      commit([...proj.markups, m]);
+      st.selected = m.id; drawAll();
+      if (symbolDef(m.symbol).text) focusField('text'); else focusField('note');
       return;
     }
     if (m.kind === 'pen') m = { ...m, pts: simplify(m.pts, 1.2 / st.zoom) };
@@ -1110,8 +1902,14 @@ function update(id: string, patch: Partial<Markup>, record = true) {
   if (record) commit(next); else { p.markups = next; persist(); }
   drawMarkups();
 }
+function isLocked(m: Markup): boolean {
+  return !!m.locked || (!!st.project && lockedLayers(st.project).has(layerName(m)));
+}
 function remove(id: string) {
   const p = st.project; if (!p) return;
+  const m = p.markups.find((x) => x.id === id);
+  if (m && isLocked(m)) { toast(`Markup ${m.n} is locked. Unlock it first.`, 'bad'); return; }
+  st.checked.delete(id);
   commit(p.markups.filter((m) => m.id !== id));
   if (st.selected === id) st.selected = null;
   drawAll();
@@ -1177,7 +1975,7 @@ function drawPanel() {
 function markupPanel(m: Markup): HTMLElement {
   const area = (field: 'note' | 'text', label: string, value: string, ph: string) => {
     let before = value;
-    const t = h('textarea', { class: 'in', rows: field === 'note' ? 4 : 2, 'data-field': field, placeholder: ph, id: `f-${field}` });
+    const t = h('textarea', { class: 'in', rows: field === 'note' ? 4 : 2, 'data-field': field, placeholder: ph, id: `f-${field}`, readonly: field === 'text' && isLocked(m) });
     t.value = value;
     on(t, 'focus', () => { before = t.value; });
     on(t, 'input', () => { update(m.id, { [field]: t.value } as Partial<Markup>, false); refreshRow(m.id); });
@@ -1218,22 +2016,44 @@ function markupPanel(m: Markup): HTMLElement {
       h('b', { class: 'qty-main' }, t.main), h('span', { class: 'qty-sub' }, t.sub),
       t.missing ? on(h('button', { class: 'btn ghost xs', type: 'button' }, 'Calibrate'), 'click', () => setTool('calibrate')) : null);
   }
+  // 2.0: symbol picker, layer, lock, comments
+  const symPick = m.kind === 'symbol' ? h('div', { class: 'sym-grid small' }, ...SYMBOLS.map((x) => on(h('button', { class: `sym-b${m.symbol === x.id ? ' on' : ''}`, type: 'button', 'data-tip': x.label, 'aria-label': x.label, style: `--c:${m.color}` }, symbolGlyph(x.id, 24)), 'click', () => {
+    update(m.id, { symbol: x.id, text: x.text ? (m.symbol && symbolDef(m.symbol).text ? m.text : x.text.def) : undefined }); st.symbol = x.id; drawPanel(); drawDock();
+  }))) : null;
+  const layerSel = h('select', { class: 'in', id: 'f-layer' }, ...layerList().map((n) => h('option', { value: n, selected: layerName(m) === n }, n)));
+  on(layerSel, 'change', () => { update(m.id, { layer: layerSel.value === DEFAULT_LAYER ? undefined : layerSel.value }); drawAll(); if (st.side === 'layers') drawSide(); });
+  const replies = m.replies ?? [];
+  const reply = h('textarea', { class: 'in', rows: 2, placeholder: 'Write a comment or answer', 'aria-label': 'New comment' });
+  const addReply = () => {
+    const t = reply.value.trim(); if (!t) return;
+    update(m.id, { replies: [...replies, { author: st.author || 'Reviewer', date: today(), text: t }] }); drawPanel(); drawDock();
+    requestAnimationFrame(() => panel.querySelector<HTMLTextAreaElement>('.thread textarea')?.focus());
+  };
+  on(reply, 'keydown', (e) => { const k = e as KeyboardEvent; if (k.key === 'Enter' && (k.ctrlKey || k.metaKey)) { e.preventDefault(); addReply(); } });
+  const thread = h('div', { class: 'thread' },
+    ...replies.map((r, i) => h('div', { class: 'reply' }, h('div', { class: 'reply-h' }, h('b', {}, r.author || 'Reviewer'), h('small', {}, r.date),
+      iconBtn('close', 'Delete comment', () => { update(m.id, { replies: replies.filter((_, j) => j !== i) }); drawPanel(); drawDock(); }, 'dim')), h('p', {}, r.text))),
+    reply, h('div', { class: 'prow' }, on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('comment', 15), 'Add comment'), 'click', addReply), h('small', { class: 'muted' }, 'Ctrl+Enter')));
+  const locked = isLocked(m), layerLocked = !!st.project && lockedLayers(st.project).has(layerName(m));
   let take: HTMLElement | null = null;
-  if (MEASURE_KINDS.includes(m.kind)) {
+  if (MEASURE_KINDS.includes(m.kind) && m.kind !== 'angle') {
     const list = h('datalist', { id: 'pm-groups' }, ...groupNames().map((g) => h('option', { value: g })));
     const grp = h('input', { class: 'in', id: 'f-grp', list: 'pm-groups', value: m.group ?? '', placeholder: 'e.g. Blockwork, Floor tiles', maxlength: 60 });
     on(grp, 'change', () => { update(m.id, { group: grp.value.trim() || undefined }); drawPanel(); drawDock(); });
     const dl = depthLabel(m.kind);
     let dep: HTMLElement | null = null;
     if (dl) {
-      const inp = h('input', { class: 'in', id: 'f-dep', type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: m.depth ? String(m.depth) : '', placeholder: m.kind === 'length' ? 'e.g. 3000 for a wall' : 'e.g. 150 for a slab' });
-      on(inp, 'change', () => { const v = Number(inp.value); update(m.id, { depth: v > 0 ? v : undefined }); drawPanel(); drawDock(); });
-      dep = h('div', { class: 'fld' }, h('label', { for: 'f-dep' }, `${dl} (mm)`), inp,
-        h('small', { class: 'muted' }, m.kind === 'length' ? 'Length × height gives the wall area.' : 'Area × depth gives the volume, e.g. concrete.'));
+      const imp = getUnits() === 'imperial', k = imp ? 25.4 : 1;
+      const inp = h('input', { class: 'in', id: 'f-dep', type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: m.depth ? String(Math.round((m.depth / k) * 100) / 100) : '', placeholder: m.kind === 'area' ? (imp ? 'e.g. 6 for a slab' : 'e.g. 150 for a slab') : (imp ? 'e.g. 120 for a wall' : 'e.g. 3000 for a wall') });
+      on(inp, 'change', () => { const v = Number(inp.value) * k; update(m.id, { depth: v > 0 ? v : undefined }); drawPanel(); drawDock(); });
+      dep = h('div', { class: 'fld' }, h('label', { for: 'f-dep' }, `${dl} (${imp ? 'in' : 'mm'})`), inp,
+        h('small', { class: 'muted' }, m.kind === 'area' ? 'Area × depth gives the volume, e.g. concrete.' : 'Length × height gives the wall area.'));
     }
-    take = section('Take-off', h('div', { class: 'fld' }, h('label', { for: 'f-grp' }, 'Group'), grp, list), dep);
+    take = section('Take-off', h('div', { class: 'fld' }, h('label', { for: 'f-grp' }, 'Group'), grp, list), dep,
+      m.kind === 'area' ? h('div', { class: 'prow' }, on(h('button', { class: 'btn ghost xs', type: 'button', disabled: isLocked(m) }, icon('polygon', 15), 'Add cutout'), 'click', () => startCutout(m)),
+        m.holes?.length ? on(h('button', { class: 'linkish', type: 'button' }, `Remove ${m.holes.length} cutout${m.holes.length === 1 ? '' : 's'}`), 'click', () => { update(m.id, { holes: undefined }); drawAll(); }) : null) : null);
   }
-  const def = ALL_TOOLS.find((x) => x.t === m.kind);
+  const def = ALL_TOOLS.find((x) => x.t === m.kind) ?? ALL_TOOLS.find((x) => x.t === (m.label ? 'cloud-plus' : m.kind));
   return h('div', { class: 'pwrap' },
     h('div', { class: 'phead' },
       h('span', { class: 'num big', style: `--c:${m.color}` }, String(m.n)),
@@ -1242,19 +2062,25 @@ function markupPanel(m: Markup): HTMLElement {
     ),
     h('div', { class: 'pactions' },
       on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('copy', 15), 'Duplicate'), 'click', () => pasteCopy(m)),
-      on(h('button', { class: 'btn ghost xs danger', type: 'button' }, icon('trash', 15), 'Delete'), 'click', () => remove(m.id)),
+      on(h('button', { class: `btn ghost xs${m.locked ? ' on' : ''}`, type: 'button', disabled: layerLocked, 'aria-pressed': String(!!m.locked), 'data-tip': layerLocked ? 'Its layer is locked' : m.locked ? 'Unlock' : 'Lock against changes' }, icon(locked ? 'lock' : 'unlock', 15), locked ? 'Locked' : 'Lock'), 'click', () => { update(m.id, { locked: !m.locked || undefined }); drawAll(); }),
+      on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'Save as a tool in the Tool Chest' }, icon('chest', 15), 'Save tool'), 'click', () => saveToChest(m)),
+      on(h('button', { class: 'btn ghost xs danger', type: 'button', disabled: locked }, icon('trash', 15), 'Delete'), 'click', () => remove(m.id)),
       h('span', { class: 'grow' }),
       iconBtn('close', 'Deselect  Esc', () => { st.selected = null; drawAll(); })),
+    locked ? h('p', { class: 'note-auto' }, layerLocked ? `On the locked layer "${layerName(m)}". Unlock the layer in Layers to change it.` : 'Locked: it cannot be moved, reshaped or deleted.') : null,
     m.source === 'auto' ? h('p', { class: 'note-auto' }, 'Found by Compare. This area is different from the previous revision. Say what changed.') : null,
     qty,
     take,
+    symPick ? section('Symbol', symPick) : null,
     stamp ? section('Stamp', stamp) : null,
-    m.kind === 'text' || m.kind === 'stamp' || m.kind === 'callout' || m.label ? area('text', m.kind === 'stamp' ? 'Wording on the sheet' : m.kind === 'callout' || m.label ? 'Note on the sheet' : 'Text on the sheet', m.text ?? '', 'What to write on the sheet') : null,
+    m.kind === 'text' || m.kind === 'stamp' || m.kind === 'callout' || m.label || (m.kind === 'symbol' && symbolDef(m.symbol).text) ? area('text', m.kind === 'stamp' ? 'Wording on the sheet' : m.kind === 'symbol' ? 'Text in the symbol' : m.kind === 'callout' || m.label ? 'Note on the sheet' : 'Text on the sheet', m.text ?? (m.kind === 'symbol' ? symbolDef(m.symbol).text?.def ?? '' : ''), 'What to write on the sheet') : null,
     m.kind === 'cloud' ? section('Cloud', h('div', { class: 'prow' }, ...cloudControls())) : null,
     !['text', 'stamp', 'highlight', 'count'].includes(m.kind) ? section('Style', h('div', { class: 'prow' }, ...styleToggles())) : null,
     area('note', 'Description of change', m.note, m.source === 'auto' ? 'What changed here between the revisions?' : 'e.g. Wall built 600 mm east of design'),
     h('div', { class: 'fld' }, h('label', {}, 'Status'), statusSeg),
-    h('div', { class: 'fld' }, h('label', { for: 'f-by' }, 'Marked by'), by));
+    h('div', { class: 'row2' }, h('div', { class: 'fld' }, h('label', { for: 'f-by' }, 'Marked by'), by), h('div', { class: 'fld' }, h('label', { for: 'f-layer' }, 'Layer'), layerSel)),
+    extraFields(m),
+    section(`Comments${replies.length ? ` (${replies.length})` : ''}`, thread));
 }
 
 function documentPanel(): HTMLElement {
@@ -1288,20 +2114,88 @@ function documentPanel(): HTMLElement {
         h('div', {}, icon('count', 16), h('span', {}, 'Count'), h('b', {}, t.count))),
       t.unscaled ? h('p', { class: 'small muted' }, `${t.unscaled} measurement${t.unscaled === 1 ? ' is' : 's are'} on a sheet without a scale.`) : null),
     groups.some((g) => g.group) ? section('Take-off by group',
-      h('div', { class: 'groups' }, ...groups.map((g) => h('div', { class: 'grp' }, h('b', {}, g.group || 'Not grouped'), h('span', {}, `${g.items} item${g.items === 1 ? '' : 's'}`), h('em', {}, takeoffSummary(g))))),
+      h('div', { class: 'groups' }, ...groups.map((g) => h('div', { class: 'grp' }, h('b', {}, g.group || 'Not grouped'), h('span', {}, `${g.items} item${g.items === 1 ? '' : 's'}`), h('em', {}, takeoffSummary(g)), g.group ? rateRow(g) : null))),
+      costTotal(groups),
+      on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'A text box with the totals per group, on this sheet' }, icon('list', 15), 'Put legend on sheet'), 'click', addLegend),
       on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('download', 15), 'Take-off sheet for Excel'), 'click', exportTakeoff)) : null,
+    columnsSection(),
+    section('Units',
+      h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Units' }, ...([['metric', 'Metric (m, m²)'], ['imperial', 'Feet and inches']] as const).map(([u, l]) =>
+        on(h('button', { type: 'button', role: 'radio', 'aria-checked': String(getUnits() === u), class: `seg-b${getUnits() === u ? ' on' : ''}` }, l), 'click', () => { if (getUnits() !== u) toggleUnits(); })))),
     section('Shortcuts',
-      h('ul', { class: 'kbds' }, kb('C', 'Cloud'), kb('M', 'Length'), kb('G', 'Area'), kb('N', 'Count'), kb('S', 'Stamp'), kb('Space', 'Hold to pan'), kb('Ctrl D', 'Duplicate'), kb('Del', 'Delete'), kb('Shift', 'Straight line'), kb('Arrows', 'Nudge'))),
+      h('ul', { class: 'kbds' }, kb('C', 'Cloud'), kb('M', 'Length'), kb('W', 'Polylength'), kb('G', 'Area'), kb('N', 'Count'), kb('Z', 'Symbol'), kb('Space', 'Hold to pan'), kb('Ctrl D', 'Duplicate'), kb('Del', 'Delete'), kb('?', 'All shortcuts')),
+      on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('keyboard', 15), 'All shortcuts'), 'click', helpDialog)),
     h('p', { class: 'small muted pnote' }, 'Pick a markup on the sheet or in the list to edit it.'));
+}
+
+/* ---------- 2.1: rates, cost, own columns, links ---------- */
+function rateRow(g: { group: string; length: number; area: number; volume: number; count: number }): HTMLElement {
+  const p = st.project!;
+  const r = p.rates?.[g.group];
+  const imp = getUnits() === 'imperial';
+  const basis = r?.basis ?? (g.volume ? 'volume' : g.area ? 'area' : g.length ? 'length' : 'count');
+  const rate = h('input', { class: 'in rate', type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: r ? String(r.rate) : '', placeholder: 'Rate', 'aria-label': `Rate for ${g.group}` });
+  const per = h('select', { class: 'mini-sel', 'aria-label': 'Rate per' }, ...([['length', imp ? 'per ft' : 'per m'], ['area', imp ? 'per ft²' : 'per m²'], ['volume', imp ? 'per ft³' : 'per m³'], ['count', 'per nr']] as const).map(([v, l]) => h('option', { value: v, selected: v === basis }, l)));
+  const save = () => {
+    const v = Number(rate.value);
+    const all = { ...(p.rates ?? {}) };
+    if (v > 0) all[g.group] = { rate: v, basis: per.value as 'length' }; else delete all[g.group];
+    p.rates = Object.keys(all).length ? all : undefined; persist(); drawPanel();
+  };
+  on(rate, 'change', save); on(per, 'change', save);
+  const cost = r ? rowCost(g, r) : 0;
+  return h('div', { class: 'rate-row' }, rate, per, h('b', {}, cost ? `${p.currency ?? ''} ${cost.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim() : ''));
+}
+function costTotal(groups: { group: string; length: number; area: number; volume: number; count: number }[]): HTMLElement | null {
+  const p = st.project!;
+  const cur = h('input', { class: 'in cur', value: p.currency ?? '', placeholder: 'Currency, e.g. AED', maxlength: 8, 'aria-label': 'Currency' });
+  on(cur, 'change', () => { p.currency = cur.value.trim() || undefined; persist(); drawPanel(); });
+  const total = groups.reduce((s, g) => s + rowCost(g, p.rates?.[g.group]), 0);
+  return h('div', { class: 'cost-total' }, cur, h('span', {}, 'Total'), h('b', {}, `${p.currency ?? ''} ${total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim()));
+}
+function addLegend() {
+  const p = st.project!;
+  const rows = takeoff(p.markups.filter((m) => m.page === st.page), scaleOf).filter((r) => r.group);
+  if (!rows.length) { toast('No grouped measurements on this sheet yet.', 'bad'); return; }
+  const lines = ['TAKE-OFF', ...rows.map((r) => `${r.group}: ${takeoffSummary(r)}${p.rates?.[r.group] ? ` = ${p.currency ?? ''} ${rowCost(r, p.rates[r.group]).toFixed(2)}`.replace('  ', ' ') : ''}`)];
+  const m: Markup = { id: newId(), n: nextNumber(p.markups), kind: 'text', page: st.page, pts: [[40, 60]], text: lines.join(String.fromCharCode(10)), note: 'Take-off legend', color: '#111827',
+    status: 'open', author: st.author, date: today(), source: 'manual', rev: p.rev, ...(st.layer ? { layer: st.layer } : {}) };
+  commit([...p.markups, m]); st.selected = m.id; drawAll();
+  toast('Legend added at the top left. Drag it where you want it.');
+}
+function columnsSection(): HTMLElement {
+  const p = st.project!;
+  const cols = p.columns ?? [];
+  const add = h('input', { class: 'in', placeholder: 'New column, e.g. Trade, RFI no.', maxlength: 40, 'aria-label': 'New column name' });
+  const doAdd = () => { const v = add.value.trim(); if (!v || cols.includes(v)) return; p.columns = [...cols, v]; persist(); drawPanel(); drawDock(); };
+  on(add, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') doAdd(); });
+  return section('Markups list columns',
+    cols.length ? h('div', { class: 'chest-acts' }, ...cols.map((c) => h('span', { class: 'col-chip' }, c, iconBtn('close', `Remove column ${c}`, () => { p.columns = cols.filter((x) => x !== c); if (!p.columns.length) p.columns = undefined; persist(); drawPanel(); drawDock(); }, 'dim')))) : h('p', { class: 'small muted' }, 'Add your own columns (trade, RFI number, cost code). They show in the list and in Excel.'),
+    h('div', { class: 'stamp-add' }, add, on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('plus', 15), 'Add'), 'click', doAdd)));
+}
+function extraFields(m: Markup): HTMLElement | null {
+  const p = st.project!;
+  const cols = p.columns ?? [];
+  const link = h('select', { class: 'in', id: 'f-link', 'aria-label': 'Link to sheet' }, h('option', { value: '' }, 'No link'),
+    ...p.pages.map((_, i) => h('option', { value: String(i + 1), selected: m.link === i + 1 }, `Sheet ${i + 1}${p.sheets?.[i] ? ` · ${p.sheets[i]}` : ''}`)));
+  on(link, 'change', () => { update(m.id, { link: link.value ? Number(link.value) : undefined }); drawPanel(); });
+  const inputs = cols.map((c) => {
+    const i = h('input', { class: 'in', value: m.fields?.[c] ?? '', 'aria-label': c });
+    on(i, 'change', () => { const f = { ...(m.fields ?? {}) }; if (i.value.trim()) f[c] = i.value; else delete f[c]; update(m.id, { fields: Object.keys(f).length ? f : undefined }); drawDock(); });
+    return h('div', { class: 'fld' }, h('label', {}, c), i);
+  });
+  return section('More', ...inputs,
+    p.pages.length > 1 ? h('div', { class: 'fld' }, h('label', { for: 'f-link' }, 'Link to sheet'), link,
+      m.link ? h('div', { class: 'prow' }, on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('next', 15), `Go to sheet ${m.link}`), 'click', () => goPage(m.link!)), h('small', { class: 'muted' }, 'or double-click the markup')) : null) : null);
 }
 
 function totals(ms: readonly Markup[]): { length: string; area: string; volume: string; count: string; unscaled: number } {
   const r = takeoff(ms, scaleOf).reduce((a, x) => ({ length: a.length + x.length, area: a.area + x.area, volume: a.volume + x.volume, count: a.count + x.count, unscaled: a.unscaled + x.unscaled }),
     { length: 0, area: 0, volume: 0, count: 0, unscaled: 0 });
-  return { length: formatLength(r.length), area: formatArea(r.area), volume: r.volume ? `${(r.volume / 1e9).toFixed(2)} m³` : '', count: `${r.count} nr`, unscaled: r.unscaled };
+  return { length: formatLength(r.length), area: formatArea(r.area), volume: r.volume ? formatVolume(r.volume) : '', count: `${r.count} nr`, unscaled: r.unscaled };
 }
 
-/* ---------- markups dock (table) ---------- */
+/* ---------- markups list (dock) ---------- */
 function rowsFor(): Markup[] {
   const p = st.project!;
   const q = st.query.trim().toLowerCase();
@@ -1315,8 +2209,15 @@ function rowsFor(): Markup[] {
   };
   return p.markups
     .filter((m) => st.filter === 'all' || (st.filter === 'open' ? m.status === 'open' : m.page === st.page))
-    .filter((m) => !q || `${m.n} ${describe(m)} ${m.author} ${KIND_LABEL[m.kind]} ${m.text ?? ''} ${m.group ?? ''}`.toLowerCase().includes(q))
+    .filter((m) => (!st.fKind || m.kind === st.fKind) && (!st.fLayer || layerName(m) === st.fLayer) && (!st.fAuthor || (m.author || '–') === st.fAuthor))
+    .filter((m) => !q || `${m.n} ${describe(m)} ${m.author} ${KIND_LABEL[m.kind]} ${m.text ?? ''} ${m.group ?? ''} ${layerName(m)} ${(m.replies ?? []).map((r) => r.text).join(' ')}`.toLowerCase().includes(q))
     .sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : a.n - b.n) * st.sort.dir; });
+}
+
+function filterSelect(label: string, value: string, opts: [string, string][], set: (v: string) => void): HTMLSelectElement {
+  const el = h('select', { class: `mini-sel${value ? ' on' : ''}`, 'aria-label': label }, h('option', { value: '' }, label), ...opts.map(([v, l]) => h('option', { value: v, selected: v === value }, l)));
+  on(el, 'change', () => { set(el.value); drawDock(); });
+  return el;
 }
 
 let searchEl: HTMLInputElement | null = null;
@@ -1324,12 +2225,21 @@ function drawDock() {
   if (!dockEl || !st.project) return;
   const p = st.project;
   const rows = rowsFor();
+  for (const id of [...st.checked]) if (!p.markups.some((m) => m.id === id)) st.checked.delete(id);
   const focusSearch = document.activeElement === searchEl;
-  searchEl = h('input', { class: 'in search', type: 'search', placeholder: 'Search markups', 'aria-label': 'Search markups', value: st.query });
+  searchEl = h('input', { class: 'in search', type: 'search', placeholder: 'Search markups and comments', 'aria-label': 'Search markups', value: st.query });
   on(searchEl, 'input', () => { st.query = searchEl!.value; drawDock(); });
   const filters = h('div', { class: 'seg small', role: 'radiogroup', 'aria-label': 'Show' },
     ...(['all', 'open', 'page'] as const).map((f) => on(h('button', { type: 'button', role: 'radio', 'aria-checked': String(st.filter === f), class: `seg-b${st.filter === f ? ' on' : ''}` },
       f === 'all' ? `All ${p.markups.length}` : f === 'open' ? `Open ${p.markups.filter((m) => m.status === 'open').length}` : 'This sheet'), 'click', () => { st.filter = f; drawDock(); })));
+  const kinds = KINDS.filter((k) => p.markups.some((m) => m.kind === k));
+  const layers = [...new Set(p.markups.map(layerName))];
+  const authors = [...new Set(p.markups.map((m) => m.author || '–'))];
+  const more = h('div', { class: 'dock-f' },
+    filterSelect('Any type', st.fKind, kinds.map((k) => [k, KIND_LABEL[k]]), (v) => { st.fKind = v; }),
+    layers.length > 1 || st.fLayer ? filterSelect('Any layer', st.fLayer, layers.map((l) => [l, l]), (v) => { st.fLayer = v; }) : null,
+    authors.length > 1 || st.fAuthor ? filterSelect('Anyone', st.fAuthor, authors.map((a) => [a, a]), (v) => { st.fAuthor = v; }) : null,
+    st.fKind || st.fLayer || st.fAuthor ? on(h('button', { class: 'linkish', type: 'button' }, 'Clear'), 'click', () => { st.fKind = st.fLayer = st.fAuthor = ''; drawDock(); }) : null);
   const th = (key: SortKey, label: string, cls = '') => {
     const active = st.sort.key === key;
     return h('th', { class: cls, 'aria-sort': active ? (st.sort.dir === 1 ? 'ascending' : 'descending') : 'none' },
@@ -1337,15 +2247,26 @@ function drawDock() {
         st.sort = { key, dir: active ? (st.sort.dir === 1 ? -1 : 1) : 1 }; drawDock();
       }));
   };
+  const hid = hiddenLayers(p);
+  const allOn = rows.length > 0 && rows.every((m) => st.checked.has(m.id));
+  const checkAll = h('input', { type: 'checkbox', class: 'chk', 'aria-label': 'Select all shown', checked: allOn });
+  on(checkAll, 'change', () => { for (const m of rows) { if (checkAll.checked) st.checked.add(m.id); else st.checked.delete(m.id); } drawDock(); });
   const body = h('tbody', {}, ...rows.map((m) => {
     const q = quantity(m, scaleOf(m));
-    const def = ALL_TOOLS.find((x) => x.t === m.kind)!;
-    const tr = h('tr', { 'data-id': m.id, class: `${m.id === st.selected ? 'on' : ''} st-${m.status}`, tabindex: 0 },
+    const def = ALL_TOOLS.find((x) => x.t === m.kind) ?? ALL_TOOLS[0]!;
+    const ck = h('input', { type: 'checkbox', class: 'chk', 'aria-label': `Select markup ${m.n}`, checked: st.checked.has(m.id) });
+    on(ck, 'click', (e) => e.stopPropagation());
+    on(ck, 'change', () => { if (ck.checked) st.checked.add(m.id); else st.checked.delete(m.id); drawDock(); });
+    const nrep = m.replies?.length ?? 0;
+    const tr = h('tr', { 'data-id': m.id, class: `${m.id === st.selected ? 'on' : ''} st-${m.status}${hid.has(layerName(m)) ? ' hid' : ''}`, tabindex: 0 },
+      h('td', { class: 'c-ck' }, ck),
       h('td', { class: 'c-n' }, h('span', { class: 'num', style: `--c:${m.color}` }, String(m.n))),
-      h('td', { class: 'c-kind' }, h('span', { class: 'kind' }, icon(def.icon, 15), KIND_LABEL[m.kind])),
+      h('td', { class: 'c-kind' }, h('span', { class: 'kind' }, m.kind === 'symbol' ? symbolGlyph(m.symbol ?? 'north', 15) : icon(def.icon, 15), KIND_LABEL[m.kind]), isLocked(m) ? icon('lock', 12) : null),
       h('td', { class: 'c-page' }, String(m.page)),
-      h('td', { class: `c-note${m.note.trim() ? '' : ' empty'}` }, describe(m) || 'No description yet'),
-      h('td', { class: 'c-qty' }, q ? (derived(m, scaleOf(m))?.text ?? quantityPlain(q).replace(/ m2$/, ' m²')) : '', m.group ? h('small', { class: 'grp-tag' }, m.group) : null),
+      h('td', { class: `c-note${m.note.trim() ? '' : ' empty'}` }, describe(m) || 'No description yet', nrep ? h('span', { class: 'rep-n', title: `${nrep} comment${nrep === 1 ? '' : 's'}` }, icon('comment', 12), String(nrep)) : null),
+      h('td', { class: 'c-qty' }, q ? (derived(m, scaleOf(m))?.text ?? (q.unit === 'deg' ? q.text : quantityPlain(q).replace(/ (m|ft)2$/, ' $1²'))) : '', m.group ? h('small', { class: 'grp-tag' }, m.group) : null),
+      h('td', { class: 'c-layer' }, layerName(m)),
+      ...(p.columns ?? []).map((c) => h('td', { class: 'c-fld' }, m.fields?.[c] ?? '')),
       h('td', { class: 'c-status' }, h('span', { class: `pill s-${m.status}` }, STATUS_LABEL[m.status])),
       h('td', { class: 'c-by' }, m.author || '–'),
       h('td', { class: 'c-date' }, m.date));
@@ -1356,16 +2277,45 @@ function drawDock() {
   const t = totals(rows);
   const table = rows.length
     ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
-      h('thead', {}, h('tr', {}, th('n', '#', 'c-n'), th('kind', 'Type', 'c-kind'), th('page', 'Sheet', 'c-page'), th('note', 'Description of change', 'c-note'), th('qty', 'Quantity', 'c-qty'), th('status', 'Status', 'c-status'), th('author', 'By', 'c-by'), th('date', 'Date', 'c-date'))),
+      h('thead', {}, h('tr', {}, h('th', { class: 'c-ck' }, checkAll), th('n', '#', 'c-n'), th('kind', 'Type', 'c-kind'), th('page', 'Sheet', 'c-page'), th('note', 'Description of change', 'c-note'), th('qty', 'Quantity', 'c-qty'), h('th', { class: 'c-layer' }, h('span', { class: 'sort' }, 'Layer')), ...(p.columns ?? []).map((c) => h('th', { class: 'c-fld' }, h('span', { class: 'sort' }, c))), th('status', 'Status', 'c-status'), th('author', 'By', 'c-by'), th('date', 'Date', 'c-date'))),
       body,
-      h('tfoot', {}, h('tr', {}, h('td', { colspan: 4 }, `${rows.length} shown`), h('td', { class: 'c-qty', colspan: 4 }, [t.length, t.area, t.volume, t.count].filter(Boolean).join(' · '))))))
+      h('tfoot', {}, h('tr', {}, h('td', { colspan: 5 }, `${rows.length} shown`), h('td', { class: 'c-qty', colspan: 5 + (p.columns?.length ?? 0) }, [t.length, t.area, t.volume, t.count].filter(Boolean).join(' · '))))))
     : h('div', { class: 'tbl-empty' }, icon('cloud', 26), h('b', {}, p.markups.length ? 'No markups match' : 'No markups yet'),
       h('span', {}, p.markups.length ? 'Change the filter or search.' : 'Pick Cloud (C) and drag round the part that changed. Every markup is numbered and listed here.'));
+  // Bulk actions on ticked rows
+  const picked = p.markups.filter((m) => st.checked.has(m.id));
+  const bulk = picked.length ? h('div', { class: 'bulk' },
+    h('b', {}, `${picked.length} selected`),
+    ...STATUSES.map((x) => on(h('button', { class: `btn ghost xs s-${x}`, type: 'button' }, STATUS_LABEL[x]), 'click', () => {
+      const ids = new Set(picked.filter((m) => !isLocked(m)).map((m) => m.id));
+      commit(p.markups.map((m) => (ids.has(m.id) ? { ...m, status: x } : m))); drawAll();
+      toast(`${ids.size} markup${ids.size === 1 ? '' : 's'} set to ${STATUS_LABEL[x]}.`);
+    })),
+    (() => {
+      const ls = h('select', { class: 'mini-sel', 'aria-label': 'Move to layer' }, h('option', { value: '' }, 'Move to layer…'), ...layerList().map((n) => h('option', { value: n }, n)));
+      on(ls, 'change', () => {
+        if (!ls.value) return;
+        const ids = new Set(picked.filter((m) => !isLocked(m)).map((m) => m.id)), to = ls.value === DEFAULT_LAYER ? undefined : ls.value;
+        commit(p.markups.map((m) => (ids.has(m.id) ? { ...m, layer: to } : m))); drawAll(); if (st.side === 'layers') drawSide();
+      });
+      return ls;
+    })(),
+    on(h('button', { class: 'btn ghost xs danger', type: 'button' }, icon('trash', 14), 'Delete'), 'click', () => {
+      const del = new Set(picked.filter((m) => !isLocked(m)).map((m) => m.id));
+      commit(p.markups.filter((m) => !del.has(m.id))); st.checked.clear(); if (st.selected && del.has(st.selected)) st.selected = null; drawAll();
+      toast(`Deleted ${del.size} markup${del.size === 1 ? '' : 's'}${del.size < picked.length ? ' (locked ones were kept)' : ''}. Undo with Ctrl+Z.`);
+    }),
+    on(h('button', { class: 'linkish', type: 'button' }, 'Clear'), 'click', () => { st.checked.clear(); drawDock(); })) : null;
+  const exp = h('div', { class: 'dock-x' },
+    on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'Excel workbook (.xlsx)' }, icon('table', 15), h('span', { class: 'hide-s' }, 'Excel')), 'click', exportXlsx),
+    on(h('button', { class: 'btn ghost xs', type: 'button', 'data-tip': 'Summary PDF' }, icon('file', 15), h('span', { class: 'hide-s' }, 'Summary')), 'click', () => void exportSummary()),
+    on(h('button', { class: 'btn ghost xs hide-s', type: 'button', 'data-tip': 'CSV for any spreadsheet' }, 'CSV'), 'click', exportCsv));
   dockEl.replaceChildren(
     sheetTop('Markups', 'dock'),
-    h('div', { class: 'dock-h' }, icon('list', 16), h('b', {}, 'Markups'), filters, h('span', { class: 'grow' }), searchEl,
-      on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('download', 15), h('span', { class: 'hide-s' }, 'Excel')), 'click', exportCsv)),
+    h('div', { class: 'dock-h' }, icon('list', 16), h('b', {}, 'Markups list'), filters, more, h('span', { class: 'grow' }), searchEl, exp),
+    ...(bulk ? [bulk] : []),
     table);
+  dockEl.classList.toggle('has-bulk', !!bulk);
   if (focusSearch) { searchEl.focus(); searchEl.setSelectionRange(searchEl.value.length, searchEl.value.length); }
 }
 
@@ -1383,14 +2333,16 @@ on(document, 'keydown', (ev) => {
   if (mod && e.key.toLowerCase() === 'v' && clip) { e.preventDefault(); pasteCopy(clip); return; }
   if (mod && e.key.toLowerCase() === 'd' && sel()) { e.preventDefault(); pasteCopy(sel()!); return; }
   if (mod || e.altKey) return;
+  if (e.key === '?') { e.preventDefault(); helpDialog(); return; }
   if (multi && e.key === 'Enter') { e.preventDefault(); finishMulti(); return; }
   if (multi && e.key === 'Escape') { cancelMulti(); showHint(); return; }
   if (multi && e.key === 'Backspace') { e.preventDefault(); multi = { ...multi, pts: multi.pts.slice(0, -1) }; if (!multi.pts.length) cancelMulti(); drawMarkups(); showHint(); return; }
+  if (e.key === 'Escape' && st.preset) { st.preset = null; st.presetName = ''; showHint(); if (st.side === 'chest') drawSide(); }
   if ((e.key === 'Delete' || e.key === 'Backspace') && st.selected) { e.preventDefault(); remove(st.selected); return; }
   if (e.key === 'Escape') { st.selected = null; if (st.tool === 'calibrate') setTool('select'); drawAll(); return; }
   if (st.selected && e.key.startsWith('Arrow')) {
     e.preventDefault();
-    const m = sel(); if (!m) return;
+    const m = sel(); if (!m || isLocked(m)) return;
     const step = (e.shiftKey ? 10 : 1) / Math.max(st.zoom, 0.25);
     const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
     const p = st.project!;
