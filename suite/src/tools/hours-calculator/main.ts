@@ -258,6 +258,16 @@ function render() {
       h('ul', { class: 'hc-free', 'aria-label': 'Always free' }, ...['100% free, no paid plan', 'No sign-up', 'Works offline', 'Overtime worked out for you', 'Data stays on your device'].map((x) => h('li', {}, icon('check', 14), x))),
       big), quickCard(), weekCard(), crewBox, sendCard(), chartCard())));
   paintTotals();
+  noBlink();
+}
+
+// The site fades the page in once (#app>*:first-child). Every button redraws the tool, so stop that
+// fade on redraws, or the whole screen blinks on each click.
+let drawnOnce = false;
+function noBlink() {
+  const first = document.getElementById('app')?.firstElementChild as HTMLElement | null;
+  if (drawnOnce && first) first.style.animation = 'none';
+  drawnOnce = true;
 }
 
 render();

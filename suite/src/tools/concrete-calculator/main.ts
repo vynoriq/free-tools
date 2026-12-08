@@ -184,6 +184,16 @@ function render() {
       rebarCard(),
       chartCard())));
   paint();
+  noBlink();
+}
+
+// The site fades the page in once (#app>*:first-child). Every button redraws the tool, so stop that
+// fade on redraws, or the whole screen blinks on each click.
+let drawnOnce = false;
+function noBlink() {
+  const first = document.getElementById('app')?.firstElementChild as HTMLElement | null;
+  if (drawnOnce && first) first.style.animation = 'none';
+  drawnOnce = true;
 }
 
 render();
