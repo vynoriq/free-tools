@@ -17,6 +17,7 @@ export const SLUGS = [
   'merge-pdf', 'split-pdf', 'compress-pdf', 'rotate-pdf', 'delete-pdf-pages', 'extract-pdf-pages', 'add-page-numbers', 'watermark-pdf',
   'jpg-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text', 'sign-pdf', 'grayscale-pdf', 'crop-pdf',
   'repair-pdf', 'organize-pdf', 'resize-pdf', 'n-up-pdf', 'reverse-pdf', 'add-blank-page', 'pdf-metadata',
+  'hours-calculator',
 ] as const;
 
 export default defineConfig({

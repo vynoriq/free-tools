@@ -19,7 +19,7 @@ Missing a tool you pay for today? **[Request a free tool](https://github.com/vyn
 
 Paid apps charge a monthly fee for jobs your own computer can do. Every tool here runs **entirely in your browser** — your PDFs, photos, videos and schedules never leave your device. The code is open, so anyone can check that.
 
-## The tools (43 live)
+## The tools (44 live)
 
 ### Construction and engineering
 | Tool | What it does | Free instead of |
@@ -30,6 +30,7 @@ Paid apps charge a monthly fee for jobs your own computer can do. Every tool her
 | [Transmittal Maker](https://vynoriq.com/tools/transmittal-maker/) | Numbered transmittals as PDF, with a log | Aconex transmittals |
 | [Notice Tracker](https://vynoriq.com/tools/notice-tracker/) | Contract notices and FIDIC time-bar dates | contract spreadsheets |
 | [Title Block Reader](https://vynoriq.com/tools/title-block-reader/) | A drawing register from your PDFs | typing registers by hand |
+| [Hours Calculator](https://vynoriq.com/tools/hours-calculator/) | Time card with lunch breaks, overnight shifts and overtime (40 h week, 8 h day, California), crew totals, signed PDF and CSV | paid timesheet apps |
 
 ### PDF and documents
 | Tool | What it does | Free instead of |
