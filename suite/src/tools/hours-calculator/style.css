@@ -65,6 +65,14 @@
 .hc-sig { display: block; width: 100%; height: auto; aspect-ratio: 600 / 160; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px dashed var(--line-2); touch-action: none; cursor: crosshair; }
 .hc-out { margin-bottom: 8px; }
 
+/* minutes to decimal chart */
+.hc-grid { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.hc-grid li { display: flex; justify-content: space-between; gap: 6px; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); font-size: .86rem; }
+.hc-grid li span { color: var(--muted); } .hc-grid li b { color: #fff; font-variant-numeric: tabular-nums; }
+.hc-grid li:nth-child(15n) { border-color: rgba(63,245,236,.35); background: rgba(63,245,236,.07); }
+@media (max-width: 900px) { .hc-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .hc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* big-button mode for site use */
 .hc-bigmode .hc-wrap { font-size: 17px; }
 .hc-bigmode .hc-table input, .hc-bigmode .hc-wrap .k-field input, .hc-bigmode .hc-wrap .k-field select { min-height: 54px; font-size: 1.1rem; }

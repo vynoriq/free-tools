@@ -615,10 +615,10 @@
     "name": "Hours Calculator",
     "cat": "construction",
     "tagline": "Time card with breaks and overtime",
-    "title": "Hours Calculator: time card calculator with lunch breaks & overtime, free",
+    "title": "Hours Calculator: Time Card with Lunch Breaks & Overtime",
     "instead": "paid timesheet apps",
     "text": "Work out the hours between two times, add up a whole week with lunch breaks, and get regular hours, overtime and gross pay. Type or say a shift, track a crew, sign and print the timesheet or save it as PDF and Excel.",
-    "meta": "Free hours calculator and time card calculator. Add up work hours with lunch breaks, overnight shifts and overtime (40 hours, 8 a day, California). Crew timesheets, signed PDF, no sign-up.",
+    "meta": "Free hours calculator and time card calculator. Add up work hours with lunch breaks, night shifts and overtime. Crew timesheets, signed PDF. No sign-up.",
     "tags": [
       "Timesheet",
       "Overtime",
@@ -626,6 +626,6 @@
       "USA",
       "UK"
     ],
-    "k": "hours calculator time card calculator timesheet calculator work hours calculator overtime calculator hours between two times lunch break payroll hours decimal hours crew timesheet"
+    "k": "hours calculator time card calculator timesheet calculator work hours calculator overtime calculator hours between two times lunch break payroll hours decimal hours minutes to decimal crew timesheet weekly"
   }
 ]

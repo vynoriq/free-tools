@@ -240,6 +240,15 @@ function sendCard(): HTMLElement {
     h('p', { class: 'k-muted k-small' }, 'Everything is saved on this device only. No account, nothing is sent to us.'));
 }
 
+/* ---------- minutes to decimal hours chart (what payroll uses) ---------- */
+function chartCard(): HTMLElement {
+  const cells = Array.from({ length: 60 }, (_, i) => i + 1).map((m) => h('li', {}, h('span', {}, `${m} min`), h('b', {}, (m / 60).toFixed(2))));
+  return h('section', { class: 'k-card hc-chart', 'aria-labelledby': 'hc-c' },
+    h('h2', { id: 'hc-c' }, 'Minutes to decimal hours chart'),
+    h('p', { class: 'k-muted k-small' }, 'Payroll uses decimal hours. Divide the minutes by 60: 15 minutes is 0.25 hours, 30 minutes is 0.50 and 45 minutes is 0.75, so 7 hours 45 minutes is 7.75 hours.'),
+    h('ol', { class: 'hc-grid' }, ...cells));
+}
+
 function render() {
   document.documentElement.classList.toggle('hc-bigmode', S.big);
   crewBox = h('section', { class: 'k-card hc-crewbox', 'aria-live': 'polite' });
@@ -247,7 +256,7 @@ function render() {
   mount(shell(META, { title: 'Hours Calculator: time card with breaks and overtime', lead: 'Work out hours between two times, add up a full week with lunch breaks, and get regular, overtime and gross pay in one place. Type or say "8 to 5, 30 min lunch", track a whole crew, sign the timesheet and print it, save a PDF or send it by text. Free, no sign-up, works offline.' },
     h('div', { class: 'hc-wrap' }, h('div', { class: 'hc-tools' },
       h('ul', { class: 'hc-free', 'aria-label': 'Always free' }, ...['100% free, no paid plan', 'No sign-up', 'Works offline', 'Overtime worked out for you', 'Data stays on your device'].map((x) => h('li', {}, icon('check', 14), x))),
-      big), quickCard(), weekCard(), crewBox, sendCard())));
+      big), quickCard(), weekCard(), crewBox, sendCard(), chartCard())));
   paintTotals();
 }
 
