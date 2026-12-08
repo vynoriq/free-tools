@@ -70,7 +70,8 @@ function paint() {
     h('div', { class: 'cc-big' },
       h('small', {}, `Concrete needed${S.waste ? ` (with ${S.waste}% extra)` : ''}`),
       h('b', {}, imp() ? `${fmt(R.yd3)} cubic yards` : `${fmt(R.withWaste)} m³`),
-      h('span', {}, imp() ? `${fmt(R.ft3, 1)} cubic feet · ${fmt(R.withWaste)} m³` : `${fmt(R.withWaste * FT3_PER_M3 / 27)} cubic yards`)),
+      h('span', {}, imp() ? `${fmt(R.ft3, 1)} cubic feet · ${fmt(R.withWaste)} m³` : `${fmt(R.withWaste * FT3_PER_M3 / 27)} cubic yards`),
+      h('span', { class: 'cc-weight' }, weightText(R))),
     h('div', { class: 'cc-bags' },
       ...R.bags.map((b, i) => {
         const id = bagDefs[i]!, price = S.bagPrice[id] || 0;
@@ -135,7 +136,10 @@ function summaryLines(): string[] {
     const m3 = pieceM3(p, S.units); const f = FIELDS[p.shape].map(([k, l, kind]) => `${l.toLowerCase()} ${p[k]}${unit(kind) ? ' ' + unit(kind) : ''}`).join(', ');
     return `${i + 1}. ${p.name || SHAPES.find((s) => s[0] === p.shape)![1]}${p.qty > 1 ? ` x${p.qty}` : ''}: ${f} = ${imp() ? `${fmt(m3 / M3_PER_YD3)} yd³` : `${fmt(m3)} m³`}`;
   });
-  return [...L, `Total with ${S.waste}% extra: ${imp() ? `${fmt(R.yd3)} cubic yards (${fmt(R.ft3, 1)} ft³)` : `${fmt(R.withWaste)} m³`}`, `Bags: ${R.bags.map((b) => `${b.count} x ${b.label}`).join(', ')}`];
+  return [...L, `Total with ${S.waste}% extra: ${imp() ? `${fmt(R.yd3)} cubic yards (${fmt(R.ft3, 1)} ft³)` : `${fmt(R.withWaste)} m³`}`, weightText(R), `Bags: ${R.bags.map((b) => `${b.count} x ${b.label}`).join(', ')}`];
+}
+function weightText(R: { kg: number; lb: number }): string {
+  return imp() ? `Weighs about ${fmt(R.lb / 2000, 1)} US tons (${Math.round(R.lb).toLocaleString('en-US')} lb)` : `Weighs about ${fmt(R.kg / 1000, 1)} tonnes (${Math.round(R.kg).toLocaleString('en-GB')} kg)`;
 }
 function fillPrint() {
   document.getElementById('cc-print')?.remove();
@@ -160,7 +164,7 @@ function render() {
       if (S.units !== u) { S.units = u; S.spacing = u === 'imperial' ? 12 : 300; S.pieces = [blank()]; save(); render(); toast(u === 'imperial' ? 'Feet and inches. Sizes cleared.' : 'Metres and millimetres. Sizes cleared.'); }
     })));
   resBox = h('div', { class: 'cc-res', 'aria-live': 'polite' });
-  mount(shell(META, { title: 'Concrete Calculator: yards, bags and cost', lead: 'Work out how much concrete you need for a slab, patio, driveway, footing, wall, post holes or stairs. Add every part of the job to one list and get cubic yards or m³, the number of 40, 60 or 80 lb bags, the cost, and a rebar grid. Free, no sign-up, works offline.' },
+  mount(shell(META, { title: 'Concrete Calculator: yards, bags and cost', lead: 'Work out how much concrete you need for a slab, patio, driveway, footing, wall, post holes or stairs. Add every part of the job to one list and get cubic yards or m³, the number of 40, 60 or 80 lb bags, the weight, the cost and a rebar grid. Free, no sign-up, works offline.' },
     h('div', { class: 'cc-wrap' },
       h('div', { class: 'cc-tools' },
         h('ul', { class: 'cc-free', 'aria-label': 'Always free' }, ...['100% free, no paid plan', 'No sign-up', 'Works offline', 'Feet or metres', 'Bags and cost included'].map((x) => h('li', {}, icon('check', 14), x))),

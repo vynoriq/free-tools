@@ -34,3 +34,13 @@ describe('concrete calculator', () => {
     expect(rebarGrid(P({ a: 10, b: 10, c: 4 }), 'imperial', 12)).toEqual({ bars: 20, length: 190 });
   });
 });
+
+describe('weight', () => {
+  it('1 cubic yard weighs about 4,050 lb; 1 m³ about 2,400 kg', () => {
+    const y = total([{ shape: 'slab', name: '', qty: 1, a: 3, b: 3, c: 36, d: 0 }], 'imperial', 0);
+    expect(y.yd3).toBeCloseTo(1, 6);
+    expect(Math.round(y.lb)).toBe(4045);
+    const m = total([{ shape: 'slab', name: '', qty: 1, a: 1, b: 1, c: 1000, d: 0 }], 'metric', 0);
+    expect(m.kg).toBeCloseTo(2400, 6);
+  });
+});

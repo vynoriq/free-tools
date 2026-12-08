@@ -40,7 +40,11 @@ export function pieceM3(p: Piece, u: Units): number {
   return v * q;
 }
 
-export interface Result { m3: number; yd3: number; ft3: number; withWaste: number; bags: { label: string; count: number }[] }
+export interface Result { m3: number; yd3: number; ft3: number; withWaste: number; bags: { label: string; count: number }[]; kg: number; lb: number }
+
+/** Normal-weight hardened concrete is about 2,400 kg per m³ (about 4,050 lb per cubic yard). */
+export const CONCRETE_KG_PER_M3 = 2400;
+export const LB_PER_KG = 2.20462262;
 
 export function total(pieces: Piece[], u: Units, wastePct: number): Result {
   const m3 = pieces.reduce((s, p) => s + pieceM3(p, u), 0);
@@ -49,7 +53,8 @@ export function total(pieces: Piece[], u: Units, wastePct: number): Result {
   const bags = u === 'imperial'
     ? BAGS_US.map((b) => ({ label: b.label, count: Math.ceil(round6(ft3 / b.yieldFt3)) }))
     : BAGS_METRIC.map((b) => ({ label: b.label, count: Math.ceil(round6(withWaste / (b.kg / MIX_KG_PER_M3))) }));
-  return { m3, yd3: withWaste / M3_PER_YD3, ft3, withWaste, bags };
+  const kg = withWaste * CONCRETE_KG_PER_M3;
+  return { m3, yd3: withWaste / M3_PER_YD3, ft3, withWaste, bags, kg, lb: kg * LB_PER_KG };
 }
 const round6 = (n: number) => Math.round(n * 1e6) / 1e6;   // so 10.0000001 bags is 10, not 11
 
