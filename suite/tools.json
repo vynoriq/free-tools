@@ -627,5 +627,24 @@
       "UK"
     ],
     "k": "hours calculator time card calculator timesheet calculator work hours calculator overtime calculator hours between two times lunch break payroll hours decimal hours minutes to decimal crew timesheet weekly"
+  },
+  {
+    "slug": "concrete-calculator",
+    "name": "Concrete Calculator",
+    "cat": "construction",
+    "tagline": "Yards, bags and cost for any pour",
+    "title": "Concrete Calculator: Cubic Yards, Bags, Slabs & Footings",
+    "instead": "guessing at the yard",
+    "text": "Work out how much concrete you need for a slab, patio, driveway, footing, wall, post holes or stairs. Get cubic yards or m³, 40, 60 or 80 lb bags, the cost and a rebar grid.",
+    "meta": "Free concrete calculator: cubic yards or m³ for slabs, patios, footings, walls, post holes and stairs. Bags of 40, 60, 80 lb, cost and rebar. No sign-up.",
+    "tags": [
+      "Concrete",
+      "Slab",
+      "Footing",
+      "Bags",
+      "USA",
+      "UK"
+    ],
+    "k": "concrete calculator cubic yards slab calculator how many bags of concrete 80 lb bag 60 lb bag footing post hole sonotube column stairs driveway patio rebar ready mix m3"
   }
 ]

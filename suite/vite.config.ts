@@ -18,6 +18,7 @@ export const SLUGS = [
   'jpg-to-pdf', 'pdf-to-jpg', 'pdf-to-png', 'pdf-to-text', 'sign-pdf', 'grayscale-pdf', 'crop-pdf',
   'repair-pdf', 'organize-pdf', 'resize-pdf', 'n-up-pdf', 'reverse-pdf', 'add-blank-page', 'pdf-metadata',
   'hours-calculator',
+  'concrete-calculator',
 ] as const;
 
 export default defineConfig({

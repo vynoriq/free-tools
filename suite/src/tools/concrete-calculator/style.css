@@ -1,0 +1,75 @@
+/* Concrete Calculator (8 Dec 2026) - same Glass Aurora look as the other suite tools */
+.cc-wrap { display: grid; gap: 16px; }
+.cc-wrap > .k-card + .k-card { margin-top: 0; }
+.cc-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.cc-free { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; }
+.cc-free li { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .86rem; font-weight: 600; }
+.cc-free li svg { color: var(--good); }
+
+.cc-pieces { display: grid; gap: 12px; }
+.cc-piece { padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(6,7,11,.35); }
+.cc-phead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.cc-num { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; font-weight: 800; font-size: .85rem; color: #06051a; background: linear-gradient(135deg, var(--cyan), var(--violet)); }
+.cc-phead input { flex: 1; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; background: transparent; font-weight: 700; font-size: 1rem; }
+.cc-phead input:hover { border-color: var(--line); }
+.cc-phead input:focus { outline: none; border-color: var(--cyan); background: rgba(6,7,11,.6); }
+.cc-shapes { margin-bottom: 12px; }
+.cc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 12px; }
+.cc-pout { padding: 10px 12px; border-radius: 12px; background: rgba(63,245,236,.06); border: 1px solid rgba(63,245,236,.2); color: var(--ink-2); font-size: .92rem; }
+.cc-pout b { color: #fff; }
+.cc-add { margin-top: 14px; }
+
+.cc-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; margin-bottom: 6px; }
+.cc-head h2 { margin: 6px 0 0 !important; }
+.cc-set { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: flex-start; }
+.cc-set .k-field select { min-width: 80px; }
+
+.cc-res { display: grid; gap: 12px; }
+.cc-big { padding: 16px 18px; border-radius: 16px; display: grid; gap: 2px; background: linear-gradient(140deg, rgba(63,245,236,.14), rgba(161,132,255,.12)); border: 1px solid rgba(63,245,236,.35); }
+.cc-big small { color: var(--muted); font-size: .82rem; font-weight: 700; }
+.cc-big b { font: 800 clamp(1.8rem, 4vw, 2.6rem)/1.05 var(--display); letter-spacing: -.03em; color: #fff; }
+.cc-big span { color: var(--faint); font-size: .88rem; }
+.cc-bags { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.cc-bag { padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.03); display: grid; gap: 6px; align-content: start; }
+.cc-bag small { color: var(--muted); font-size: .8rem; font-weight: 700; }
+.cc-bag b { font: 800 1.6rem/1.1 var(--display); color: #fff; }
+.cc-bag.mix { border-color: rgba(255,201,122,.4); } .cc-bag.mix b { color: var(--amber); }
+.cc-bag em { font-style: normal; font-weight: 800; color: var(--good); }
+.cc-price { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: .84rem; }
+.cc-price input { width: 90px; padding: 6px 8px; border-radius: 9px; border: 1px solid var(--line); background: rgba(6,7,11,.6); font-size: .9rem; }
+.cc-price input:focus { outline: none; border-color: var(--cyan); }
+.cc-out { margin-top: 14px; }
+
+.cc-rrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 18px; }
+.cc-rrow .k-field { width: 170px; }
+.cc-rout { padding: 12px 14px; margin-bottom: 12px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid var(--line); color: var(--ink-2); }
+.cc-rout b { color: #fff; font-size: 1.1rem; } .cc-rout small { color: var(--faint); }
+
+.cc-tablewrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); margin-bottom: 10px; }
+.cc-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.cc-table th, .cc-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.06); }
+.cc-table thead th { font-size: .76rem; color: var(--faint); text-transform: uppercase; letter-spacing: .04em; background: rgba(6,7,11,.6); }
+.cc-table tbody th { color: var(--ink-2); font-weight: 600; }
+.cc-table td { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cc-table tbody tr:last-child > * { border-bottom: 0; }
+
+@media (max-width: 600px) {
+  .k-lead { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .cc-free { gap: 6px 12px; } .cc-free li { font-size: .8rem; }
+  .cc-fields { grid-template-columns: 1fr 1fr; }
+  .cc-shapes button { padding: 7px 10px; font-size: .8rem; }
+  .cc-bags { grid-template-columns: 1fr 1fr; }
+  .cc-bag b { font-size: 1.3rem; }
+  .cc-price { flex-wrap: wrap; gap: 4px 6px; }
+  .cc-price input { width: 0; flex: 1 1 60px; min-width: 56px; }
+  .cc-price span { white-space: nowrap; }
+}
+
+#cc-print { display: none; }
+@media print {
+  body > *:not(#cc-print) { display: none !important; }
+  #cc-print { display: block; color: #000; font: 12pt/1.5 Arial, sans-serif; padding: 8mm 4mm; }
+  #cc-print h1 { font-size: 20pt; margin: 0 0 12px; }
+  #cc-print p { margin: 0 0 6px; }
+  #cc-print footer { margin-top: 24px; font-size: 9pt; color: #777; }
+}
