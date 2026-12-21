@@ -237,14 +237,37 @@ function calloutPath(m: Markup): Cmd[] {
 
 /** Stamp lines: the first is the big title, the rest are small (date, name). */
 export function stampLines(m: Markup): { text: string; size: number }[] {
-  return (m.text ?? '').split('\n').map((t, i) => ({ text: t, size: i === 0 ? STAMP_SIZE : 8 }));
+  const k = stampScale(m);
+  return (m.text ?? '').split('\n').map((t, i) => ({ text: t, size: (i === 0 ? STAMP_SIZE : 8) * k }));
+}
+/** Stamps grow with the text size, so they stay readable on A1 and A0 sheets (no size = the normal 13 pt title). */
+export function stampScale(m: { fs?: number }): number { return fsOf(m) / TEXT_SIZE; }
+/** Text size for a new stamp: normal up to A3, then in step with the short side of the sheet. */
+export function stampSizeFor(page: { w: number; h: number }): number | undefined {
+  const k = Math.min(page.w, page.h) / 842;
+  return k > 1.1 ? Math.min(72, Math.round(TEXT_SIZE * k)) : undefined;
+}
+
+/* ---------- view rotation: the drawing is turned on screen only, markups stay in page units ---------- */
+export type Turn = 0 | 90 | 180 | 270;
+export const addTurn = (t: Turn, by: 90 | -90): Turn => ((((t + by) % 360) + 360) % 360) as Turn;
+export function turnedSize(p: { w: number; h: number }, t: Turn): { w: number; h: number } {
+  return t === 90 || t === 270 ? { w: p.h, h: p.w } : { w: p.w, h: p.h };
+}
+/** Page point to the place it has on the turned sheet (clockwise turns). */
+export function toTurned([x, y]: Pt, p: { w: number; h: number }, t: Turn): Pt {
+  return t === 90 ? [p.h - y, x] : t === 180 ? [p.w - x, p.h - y] : t === 270 ? [y, p.w - x] : [x, y];
+}
+/** The other way: a place on the turned sheet back to the page point. */
+export function fromTurned([x, y]: Pt, p: { w: number; h: number }, t: Turn): Pt {
+  return t === 90 ? [y, p.h - x] : t === 180 ? [p.w - x, p.h - y] : t === 270 ? [p.w - y, x] : [x, y];
 }
 
 export function stampBox(m: Markup): Box {
   const a = m.pts[0] ?? [0, 0];
-  const lines = stampLines(m);
-  const w = Math.max(60, ...lines.map((l) => textWidth(l.text, l.size) * (l.size === STAMP_SIZE ? 1.12 : 1))) + 18;
-  const h = lines.reduce((s, l) => s + l.size * 1.3, 0) + 10;
+  const lines = stampLines(m), k = stampScale(m);
+  const w = Math.max(60 * k, ...lines.map((l, i) => textWidth(l.text, l.size) * (i === 0 ? 1.12 : 1))) + 18 * k;
+  const h = lines.reduce((s, l) => s + l.size * 1.3, 0) + 10 * k;
   return { x: a[0], y: a[1], w, h };
 }
 

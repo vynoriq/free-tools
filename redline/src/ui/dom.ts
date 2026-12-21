@@ -79,6 +79,13 @@ export const I = {
   eyeOff: 'M3 3l18 18|M10.6 6a9 9 0 0 1 1.4-.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.7 3.4|M6.5 7.2C4 8.9 2.5 12 2.5 12s3.5 6.5 9.5 6.5a9 9 0 0 0 4.2-1|M9.9 10a2.5 2.5 0 0 0 3.6 3.6',
   lock: 'M6 11h12v9.5H6z|M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   unlock: 'M6 11h12v9.5H6z|M8.5 11V8a3.5 3.5 0 0 1 6.8-1.2',
+  /* view bar: a sheet with an arrow turning over it, so it never looks like undo or redo */
+  turnRight: 'M3.5 11h11v9.5h-11z|M7 7a7 7 0 0 1 12 4.5v2|M16 11l3 3 3-3',
+  turnLeft: 'M9.5 11h11v9.5h-11z|M17 7a7 7 0 0 0-12 4.5v2|M2 11l3 3 3-3',
+  fitPage: 'M8 6.5h8v11H8z|M3.5 7.5v-4h4|M16.5 3.5h4v4|M20.5 16.5v4h-4|M7.5 20.5h-4v-4',
+  fitWidth: 'M3.5 4v16|M20.5 4v16|M7 12h10|M9.5 9L6.5 12l3 3|M14.5 9l3 3-3 3',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M12 2.5v2|M12 19.5v2|M2.5 12h2|M19.5 12h2|M5.3 5.3l1.4 1.4|M17.3 17.3l1.4 1.4|M5.3 18.7l1.4-1.4|M17.3 6.7l1.4-1.4',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z|M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6|M12 17h.01',
   star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   upload: 'M12 20V9|M7 14l5-5 5 5|M5 4h14',
@@ -96,7 +103,12 @@ export const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* storage full or blocked */ } },
 };
 
-/** The product mark (public/logo.svg). */
+/** The same icon as a PNG, for the footer of exported PDFs. Undefined when it cannot be loaded: the export still works. */
+export async function appIconPng(): Promise<Uint8Array | undefined> {
+  try { const r = await fetch('./app-icon.png'); return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined; } catch { return undefined; }
+}
+
+/** The PlanMark icon, shown beside the name everywhere. */
 export function brandMark(size = 36): HTMLElement {
   // one icon everywhere (29 Nov): the PlanMark premium icon from /tools/icons, with the Vynoriq V badge
   return h('span', { class: 'mark vy-icow', style: `width:${size}px;height:${size}px` },

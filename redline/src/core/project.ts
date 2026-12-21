@@ -1,4 +1,4 @@
-import { KINDS, STATUSES, COLORS, type Bookmark, type Kind, type Layer, type Markup, type PageSize, type Project, type Pt, type Reply, type Status } from './types';
+import { KINDS, LINE_KINDS, STATUSES, COLORS, type Bookmark, type Kind, type Layer, type Markup, type PageSize, type Project, type Pt, type Reply, type Status } from './types';
 import { scale } from './geometry';
 import { formatArea, formatLength, formatVolume, quantityLine, rowCost, takeoff, unitColumns } from './measure';
 import { SYMBOLS } from './symbols';
@@ -83,6 +83,7 @@ function parseMarkup(v: unknown, pageCount: number): Markup | null {
     fs: isNum(o.fs) && o.fs >= 4 && o.fs <= 72 ? o.fs : undefined,
     symbol: kind === 'symbol' ? (SYMBOLS.some((x) => x.id === o.symbol) ? str(o.symbol) : SYMBOLS[0]!.id) : undefined,
     locked: o.locked === true ? true : undefined,
+    showLen: LINE_KINDS.includes(kind) && o.showLen === true ? true : undefined,
     replies: parseReplies(o.replies),
     note: str(o.note),
     color: /^#[0-9a-f]{6}$/i.test(str(o.color)) ? str(o.color) : COLORS[0],
@@ -157,9 +158,9 @@ function parseScales(v: unknown, pageCount: number): Record<string, number> {
 /** Read a saved markup file. Throws a readable message when it is not one. */
 export function parseProject(json: string, pageCount: number): Project {
   let raw: unknown;
-  try { raw = JSON.parse(json); } catch { throw new Error('This is not a Vynoriq Redline markup file (not valid JSON).'); }
+  try { raw = JSON.parse(json); } catch { throw new Error('This file could not be read as PlanMark markups. It may be damaged or from another program.'); }
   if (!raw || typeof raw !== 'object' || (raw as Record<string, unknown>).app !== 'vynoriq-redline') {
-    throw new Error('This is not a Vynoriq Redline markup file.');
+    throw new Error('This is not a PlanMark markups file.');
   }
   const o = raw as Record<string, unknown>;
   const pages: PageSize[] = Array.isArray(o.pages)

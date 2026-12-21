@@ -60,11 +60,11 @@ function sheet(page: PDFPage, font: PDFFont, bold: PDFFont, rev: 'P01' | 'P02') 
 
   // Tank.
   page.drawRectangle({ x: 560, y: 160, width: 200, height: 110, borderColor: ink, borderWidth: 1, borderDashArray: [6, 3] });
-  t('Break tank 20 m3 (by others)', 575, 210, 9);
+  t('Break tank 20 m3 (by others)', 575, 252, 9);
 
   // Notes.
   t('Notes', 900, 740, 10, bold);
-  const notes = ['1. All dimensions in mm unless noted.', '2. Do not scale.', '3. Sample drawing for Vynoriq Redline.', '   Not a real project.'];
+  const notes = ['1. All dimensions in mm unless noted.', '2. Do not scale.', '3. Sample drawing for PlanMark.', '   Not a real project.'];
   notes.forEach((n, i) => t(n, 900, 722 - i * 14, 8));
 }
 
@@ -73,8 +73,9 @@ export async function samplePdf(rev: 'P01' | 'P02'): Promise<Uint8Array> {
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   sheet(doc.addPage([W, H]), font, bold, rev);
+  doc.setCreator('Vynoriq PlanMark');
   doc.setTitle(`DEMO-SUB-ZZ-00-SD-M-2101 ${rev}`);
-  doc.setProducer('Vynoriq Redline sample');
+  doc.setProducer('Vynoriq PlanMark');
   return doc.save();
 }
 

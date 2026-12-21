@@ -2,9 +2,9 @@ import './styles.css';
 import './v2.css';
 import './theme.css';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { ARCS, COLORS, FILLABLE, MEASURE_KINDS, STAMPS, STATUSES, TEXT_SIZES, WIDTHS, KINDS, isMulti, strokeOf, type CloudShape, type Kind, type Markup, type Project, type Pt, type Status } from '../core/types';
-import { rowCost, angleAt, ARCH_SCALES, calibrate, depthLabel, derived, feetInches, formatArea, formatLength, formatVolume, getUnits, labelAnchor, pathLength, polygonArea, quantity, quantityPlain, RATIOS, ratioLabel, scaleFromRatio, setUnits, takeoff } from '../core/measure';
-import { boxFrom, fsOf, handles, noteBox, hit, markupBox, move, setPoint, shapePath, simplify, snapAngle, stampBox, stampLines, tagCenter, toSvgD, TAG_R } from '../core/geometry';
+import { ARCS, COLORS, FILLABLE, LINE_KINDS, MEASURE_KINDS, STAMPS, STATUSES, TEXT_SIZES, WIDTHS, KINDS, isMulti, strokeOf, type CloudShape, type Kind, type Markup, type Project, type Pt, type Status } from '../core/types';
+import { rowCost, angleAt, ARCH_SCALES, calibrate, depthLabel, derived, feetInches, formatArea, formatLength, formatVolume, getUnits, labelAnchor, lineLength, listQuantity, pathLength, polygonArea, quantity, quantityPlain, RATIOS, ratioLabel, scaleFromRatio, setUnits, sheetQuantity, takeoff } from '../core/measure';
+import { boxFrom, fsOf, handles, noteBox, hit, markupBox, move, setPoint, shapePath, simplify, snapAngle, stampBox, stampLines, stampScale, stampSizeFor, tagCenter, toSvgD, TAG_R, addTurn, fromTurned, toTurned, turnedSize, type Turn } from '../core/geometry';
 import { carryOver, DEFAULT_LAYER, describe, emptyProject, guessFromName, hiddenLayers, KIND_LABEL, layerName, lockedLayers, logCsv, logRows, newId, nextNumber, parseProject, STATUS_LABEL, takeoffCsv, takeoffRows, takeoffSummary, today } from '../core/project';
 import { findChanges, overlayRgba } from '../core/diff';
 import { ATTACH_MARKUPS, ATTACH_ORIGINAL, exportMarkedPdf, exportSummaryPdf, type ExportOptions } from '../core/exportPdf';
@@ -16,8 +16,8 @@ import { xlsx } from '../core/xlsx';
 import { importPdfMarkups, parseXfdf, xfdf, type PageMap } from '../core/annots';
 import { appendPdfs, extractPages, parseRange, stampAll, type Corner } from '../core/sets';
 import { searchItems, type TextHit, type TextItem } from '../core/textsearch';
-import { grayPage, openPdf, pageSizes, renderPage } from './pdf';
-import { brandMark, h, icon, on, s, store, type IconName } from './dom';
+import { grayPage, needsDetail, openPdf, openProblem, OpenCancelled, pageSizes, renderPage, renderRegion, setPasswordAsker, type Region } from './pdf';
+import { appIconPng, brandMark, h, icon, on, s, store, type IconName } from './dom';
 
 export const APP = 'Vynoriq PlanMark';
 export const VERSION = '2.0';
@@ -82,15 +82,23 @@ interface State {
   prevPdf: PDFDocumentProxy | null;
   prevName: string;
   flash: TextHit | null;
+  /** How the view fits when `fit` is on, and how each sheet is turned (view only). */
+  fitMode: 'page' | 'width';
+  turns: Record<number, Turn>;
+  /** Properties panel open (desktop). */
+  panelOpen: boolean;
+  /** Wording for the next stamp. */
+  stampText: string;
 }
 const st: State = {
   pdf: null, bytes: null, project: null, page: 1, zoom: 1, fit: true, tool: 'cloud', color: COLORS[0], width: undefined,
   cloudShape: 'rect', arc: 9, fill: false, dash: false,
   selected: null, author: store.get('ink_author') ?? store.get('rl_author') ?? '', filter: 'all', query: '',
-  sort: { key: 'n', dir: 1 }, dock: store.get('ink_dock') !== '0', sheet: 'none', busy: null,
+  sort: { key: 'n', dir: 1 }, dock: store.get('ink_dock') ? store.get('ink_dock') === '1' : window.innerHeight >= 1000, sheet: 'none', busy: null,
   opacity: 1, fs: undefined, symbol: 'revision', preset: null, presetName: '', layer: '',
   side: 'sheets', sideOpen: store.get('pm_side') ? store.get('pm_side') === '1' : window.innerWidth >= 1440, checked: new Set(),
   fKind: '', fLayer: '', fAuthor: '', overlay: false, prevPdf: null, prevName: '', flash: null,
+  fitMode: window.innerWidth <= 900 ? 'width' : 'page', turns: {}, panelOpen: store.get('pm_panel') !== '0', stampText: 'FOR INFORMATION',
 };
 const undo: Markup[][] = [], redo: Markup[][] = [];
 let clip: Markup | null = null;
@@ -129,7 +137,7 @@ const HINTS: Record<Tool, string> = {
   ellipse: 'Drag to draw an ellipse.', polygon: 'Click each corner. Double-click or Enter to finish.',
   polyline: 'Click each point. Double-click or Enter to finish.', highlight: 'Drag over the area to highlight.', arrow: 'Drag from the note to the point.',
   line: 'Drag to draw a line. Hold Shift to keep it straight.', pen: 'Draw freehand.', text: 'Click where the text goes, then type it in Properties.',
-  stamp: 'Click where the stamp goes. Pick the wording in Properties.',
+  stamp: 'Choose the wording in Properties, then click where the stamp goes.',
   length: 'Drag along what you want to measure. Hold Shift for straight lines.',
   area: 'Click each corner. Double-click, press Enter or click the first point to finish.',
   count: 'Click each item to count it. Double-click or press Enter to finish.',
@@ -231,13 +239,13 @@ async function loadPdf(bytes: Uint8Array, fileName: string) {
       } catch { /* ignore broken autosave */ }
     }
     st.project = p;
+    st.turns = loadTurns();
     setUnits(p.units);
     st.layer = '';
     renderApp();
     if (!embedded && !p.imported) void offerPdfMarkups(bytes);
   } catch (e) {
-    console.error(e);
-    toast(`Could not open this PDF. ${(e as Error).message ?? ''}`.trim(), 'bad');
+    if (!(e instanceof OpenCancelled)) { console.error(e); toast(openProblem(e), 'bad'); }
   } finally { setBusy(null); }
 }
 
@@ -401,7 +409,7 @@ async function exportPdf(o: ExportOptions = {}) {
   setBusy('Making the marked PDF…');
   try {
     await loadArabicFont();
-    const out = await exportMarkedPdf(st.bytes, p, { ...o, raster: rasterText });
+    const out = await exportMarkedPdf(st.bytes, p, { ...o, raster: rasterText, icon: await appIconPng() });
     download(out as BlobPart, `${baseName()}_MARKED.pdf`, 'application/pdf');
     toast(`Marked PDF saved${o.includeLog !== false ? ', with the markup log as the last page' : ''}${o.editable ? '. Open it in PlanMark to keep editing' : ''}.`);
   } catch (e) {
@@ -413,7 +421,7 @@ async function exportSummary() {
   const p = st.project; if (!p) return;
   try {
     await loadArabicFont();
-    download(await exportSummaryPdf(p, { raster: rasterText }) as BlobPart, `${baseName()}_markup-summary.pdf`, 'application/pdf');
+    download(await exportSummaryPdf(p, { raster: rasterText, icon: await appIconPng() }) as BlobPart, `${baseName()}_markup-summary.pdf`, 'application/pdf');
     toast('Summary PDF saved: the markups list and the take-off totals.');
   } catch (e) { toast(`Could not make the summary: ${(e as Error).message}`, 'bad'); }
 }
@@ -563,6 +571,38 @@ async function importJson() {
   } catch (e) { toast((e as Error).message, 'bad'); }
 }
 
+/* ---------- password-protected drawings ---------- */
+setPasswordAsker((again) => new Promise((done) => {
+  let pw: string | null = null;
+  const inp = h('input', { class: 'in', type: 'password', id: 'pw-in', autocomplete: 'off' });
+  const ok = () => { if (!inp.value) { inp.focus(); return; } pw = inp.value; dlg.close(); };
+  const dlg = h('dialog', { class: 'dlg', 'aria-labelledby': 'pw-t' },
+    h('div', { class: 'dlg-ico' }, icon('lock', 22)), h('h2', { id: 'pw-t' }, 'This drawing is locked'),
+    h('p', { class: 'muted' }, 'Type its password to open it. The password stays on this device and is not saved.'),
+    h('div', { class: 'fld' }, h('label', { for: 'pw-in' }, 'Password'), inp),
+    again ? h('p', { class: 'err', role: 'alert' }, 'That password did not work. Check capital letters and try again.') : null,
+    h('div', { class: 'dlg-actions' },
+      on(h('button', { class: 'btn ghost', type: 'button' }, 'Cancel'), 'click', () => dlg.close()),
+      on(h('button', { class: 'btn primary', type: 'button' }, 'Open drawing'), 'click', ok)));
+  on(inp, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); ok(); } });
+  on(dlg, 'close', () => { dlg.remove(); done(pw); });
+  document.body.append(dlg); dlg.showModal(); inp.focus();
+}));
+
+/* ---------- light and dark: the same choice as the rest of vynoriq.com ---------- */
+const isLight = () => document.documentElement.dataset.theme === 'light';
+function themeButton(): HTMLButtonElement {
+  const b = iconBtn(isLight() ? 'moon' : 'sun', isLight() ? 'Dark colours' : 'Light colours', () => {
+    const next = isLight() ? 'dark' : 'light', root = document.documentElement;
+    // The site's own switch does it when it is on the page, so both always agree.
+    const site = document.querySelector<HTMLButtonElement>(`.theme button[data-t="${next}"]`);
+    if (site) site.click();
+    if (root.dataset.theme !== next) { root.dataset.theme = next; root.dataset.pick = next; store.set('vq-theme', next); }
+    b.replaceWith(themeButton());
+  }, 'hide-s');
+  return b;
+}
+
 /* ---------- busy overlay ---------- */
 const busyEl = h('div', { class: 'busy', hidden: true }, h('div', { class: 'spinner' }), h('span', {}));
 function setBusy(msg: string | null) {
@@ -578,7 +618,7 @@ const root = document.getElementById('app')!;
 function renderApp() {
   cancelMulti();
   root.replaceChildren(st.project ? workspace() : landing(), toastBox, busyEl);
-  if (st.project) requestAnimationFrame(() => { if (st.fit) fitWidth(); else void drawPage(); });
+  if (st.project) requestAnimationFrame(() => { if (st.fit) refit(); else void drawPage(); });
 }
 
 /* ---------- landing ---------- */
@@ -606,12 +646,13 @@ function landing(): HTMLElement {
     h('main', { class: 'land-main' },
       h('section', { class: 'land-copy' },
         h('p', { class: 'kicker' }, h('span', { class: 'ver-pill' }, `New: PlanMark ${VERSION}`), ' Free · open source · works on phones too'),
-        h('h1', {}, 'Mark up, measure and compare construction drawings.'),
+        h('h1', {}, 'PlanMark: free PDF measuring tool, markup and revision compare'),
+        h('p', { class: 'land-sub' }, 'Mark up, measure and compare construction drawings.'),
         h('p', { class: 'lead' }, 'Clouds, callouts, stamps and symbols. Length, area, perimeter and count take-off. Layers, a Tool Chest, a markups list with comments, and revision compare. Everything runs in your browser.'),
         h('div', { class: 'cta' }, drop,
           on(h('button', { class: 'btn ghost wide', type: 'button' }, 'Try it on a sample drawing'), 'click', () => void openSample())),
         h('p', { class: 'small muted' }, 'No account. No upload. Your drawings stay on your device.')),
-      h('section', { class: 'preview', 'aria-hidden': 'true' }, previewArt())),
+      h('section', { class: 'preview' }, ...(['dark', 'light'] as const).map((t) => h('img', { class: `pv pv-${t}`, src: `./app-${t}.webp`, width: 1920, height: 1200, alt: 'PlanMark with a pump room drawing open: a revision cloud, a measured area and length, counted pumps and the markups list', loading: 'lazy', decoding: 'async' })))),
     h('section', { class: 'feat' }, ...features.map(([ic, t, d]) => h('div', { class: 'feat-i' }, h('span', { class: 'feat-ico' }, icon(ic, 22)), h('b', {}, t), h('span', {}, d)))),
     h('section', { class: 'news', 'aria-labelledby': 'news-h' },
       h('div', { class: 'news-head' }, h('h2', { id: 'news-h' }, `New in PlanMark ${VERSION}`),
@@ -620,41 +661,12 @@ function landing(): HTMLElement {
     h('footer', { class: 'foot' }, `${APP} ${VERSION} · MIT licence · Vynoriq Tools`));
 }
 
-/** A small drawn picture of the workspace for the landing page. */
-function previewArt(): SVGSVGElement {
-  const g = s('svg', { viewBox: '0 0 520 360', class: 'pv' });
-  g.append(
-    s('rect', { x: 0, y: 0, width: 520, height: 360, rx: 14, fill: '#14171d', stroke: '#2a2f39' }),
-    s('rect', { x: 0, y: 0, width: 520, height: 34, rx: 14, fill: '#1a1e26' }), s('rect', { x: 0, y: 20, width: 520, height: 14, fill: '#1a1e26' }),
-    ...[0, 1, 2].map((i) => s('circle', { cx: 18 + i * 14, cy: 17, r: 4, fill: ['#ff5f57', '#febc2e', '#28c840'][i]! })),
-    s('rect', { x: 0, y: 34, width: 42, height: 326, fill: '#171a21' }),
-    ...[0, 1, 2, 3, 4, 5, 6].map((i) => s('rect', { x: 11, y: 48 + i * 30, width: 20, height: 20, rx: 5, fill: i === 1 ? 'rgba(255,77,94,.22)' : '#232833' })),
-    s('rect', { x: 400, y: 34, width: 120, height: 326, fill: '#171a21' }),
-    ...[0, 1, 2, 3].map((i) => s('rect', { x: 412, y: 52 + i * 26, width: i % 2 ? 70 : 96, height: 8, rx: 4, fill: '#2a2f39' })),
-    s('rect', { x: 412, y: 170, width: 96, height: 44, rx: 8, fill: 'rgba(91,140,255,.14)', stroke: 'rgba(91,140,255,.4)' }),
-    s('rect', { x: 422, y: 182, width: 50, height: 10, rx: 4, fill: '#8ab0ff' }),
-    s('rect', { x: 56, y: 50, width: 330, height: 236, fill: '#fff' }),
-    s('rect', { x: 72, y: 66, width: 230, height: 190, fill: 'none', stroke: '#2a2f39', 'stroke-width': 5 }),
-    s('path', { d: 'M180 70v120', stroke: '#2a2f39', 'stroke-width': 4 }),
-    s('path', { d: 'M90 100h70v50H90z', fill: 'none', stroke: '#2a2f39', 'stroke-width': 1.5 }),
-    s('path', { d: 'M110 230h90v-10', fill: 'none', stroke: '#2b67e0', 'stroke-width': 2.5 }),
-    s('rect', { x: 215, y: 190, width: 70, height: 45, fill: 'rgba(31,111,235,.15)', stroke: '#1f6feb', 'stroke-width': 1.5 }),
-    s('text', { x: 250, y: 216, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#1f6feb', 'font-family': 'Arial' }, '13.75 m²'),
-    s('path', { d: toSvgD(shapePath({ id: 'x', n: 1, kind: 'cloud', page: 1, pts: [[160, 74], [200, 200]], note: '', color: '', status: 'open', author: '', date: '', source: 'manual', rev: '' })), fill: 'none', stroke: '#ff4d5e', 'stroke-width': 2 }),
-    s('circle', { cx: 152, cy: 66, r: 8, fill: '#ff4d5e' }), s('text', { x: 152, y: 69.5, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#fff', 'font-family': 'Arial' }, '1'),
-    s('rect', { x: 312, y: 110, width: 62, height: 26, rx: 4, fill: '#fff', stroke: '#0e9f6e', 'stroke-width': 2 }),
-    s('text', { x: 343, y: 127, 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#0e9f6e', 'font-family': 'Arial' }, 'AS BUILT'),
-    s('rect', { x: 42, y: 296, width: 358, height: 64, fill: '#12151b' }),
-    ...[0, 1, 2].map((i) => s('rect', { x: 56, y: 308 + i * 15, width: 330, height: 9, rx: 3, fill: i === 0 ? '#232833' : '#1b1f27' })),
-  );
-  return g;
-}
-
 /* ---------- workspace refs ---------- */
 let viewer!: HTMLDivElement, sheet!: HTMLDivElement, canvas!: HTMLCanvasElement, overlay!: SVGSVGElement;
 let panel!: HTMLElement, dockEl!: HTMLElement;
-let zoomLabel!: HTMLSpanElement, zoomFloatLabel: HTMLButtonElement | null = null, pageLabel: HTMLSpanElement | null = null;
-let statusTool!: HTMLSpanElement, statusXY!: HTMLSpanElement, statusScale!: HTMLButtonElement, statusSaved!: HTMLSpanElement, statusZoom!: HTMLSpanElement;
+let turnEl!: HTMLDivElement, detail!: HTMLCanvasElement, detailAt: Region | null = null;
+let zoomSel!: HTMLSelectElement, pageLabel: HTMLSpanElement | null = null, fitBtns: HTMLButtonElement[] = [], turnChip!: HTMLButtonElement;
+let statusTool!: HTMLSpanElement, statusXY!: HTMLSpanElement, statusScale!: HTMLButtonElement, statusSaved!: HTMLSpanElement;
 let readout!: HTMLDivElement, hintEl!: HTMLDivElement, propColors!: HTMLElement, propWidth!: HTMLElement, propCloud!: HTMLElement, propStyle!: HTMLElement, propText!: HTMLElement;
 
 function setSaved(state: 'saving' | 'saved') {
@@ -665,12 +677,13 @@ function setSaved(state: 'saving' | 'saved') {
 
 function toolButton(t: ToolDef): HTMLButtonElement {
   const b = h('button', { class: `tool${st.tool === t.t ? ' on' : ''}`, type: 'button', 'aria-pressed': st.tool === t.t ? 'true' : 'false', 'aria-label': `${t.label} (${t.key})`, 'data-tool': t.t, 'data-tip': `${t.label}  ${t.key}` },
-    icon(t.icon, 21), h('span', { class: 'tool-l' }, t.label));
+    icon(t.icon, 18), h('span', { class: 'tool-l' }, t.label), h('kbd', { class: 'tool-k', 'aria-hidden': 'true' }, t.key));
   on(b, 'click', () => setTool(t.t));
   return b;
 }
 function setTool(t: Tool, keepPreset = false) {
   if (t !== 'area') cutFor = null;
+  const wasStamp = st.tool === 'stamp';
   cancelMulti();
   if (st.sheet !== 'none' && phone()) setSheet('none');
   st.tool = t;
@@ -681,6 +694,7 @@ function setTool(t: Tool, keepPreset = false) {
   overlay?.classList.toggle('drawing', t !== 'select' && t !== 'pan');
   overlay?.classList.toggle('panning', t === 'pan');
   showHint();
+  if (panel && (wasStamp || t === 'stamp')) drawPanel();
   if (propColors) fillAppearance();
 }
 function iconBtn(name: IconName, label: string, fn: () => void, cls = ''): HTMLButtonElement {
@@ -726,7 +740,7 @@ function bindPinch() {
     if (!g || e.touches.length !== 2) return;
     e.preventDefault();
     const m = mid(e.touches);
-    st.zoom = Math.min(8, Math.max(0.1, g.z * (dist(e.touches) / g.d)));
+    st.zoom = Math.min(8, Math.max(0.05, g.z * (dist(e.touches) / g.d)));
     st.fit = false;
     sizeSheet();
     const nr = sheet.getBoundingClientRect();
@@ -760,6 +774,7 @@ function workspace(): HTMLElement {
     on(h('button', { class: 'btn ghost sm hide-s', type: 'button' }, icon('folder', 17), h('span', {}, 'Open')), 'click', () => void pickFile('application/pdf,.pdf').then(openFile)),
     compareMenu(),
     iconBtn('help', 'Help and shortcuts  ?', helpDialog, 'hide-s'),
+    themeButton(),
     exportMenu());
 
   // Properties bar (appearance + view)
@@ -769,19 +784,14 @@ function workspace(): HTMLElement {
   propStyle = h('div', { class: 'pgroup' });
   propText = h('div', { class: 'pgroup' });
   fillAppearance();
-  zoomLabel = h('span', { class: 'zl' }, '100%');
-  pageLabel = multiPage ? h('span', { class: 'pl' }, '') : null;
   overlayBtn = on(h('button', { class: `tg wide${st.overlay ? ' on' : ''}`, type: 'button', 'aria-pressed': String(st.overlay), 'data-tip': 'Overlay the other revision', hidden: !st.prevPdf }, icon('overlay', 17), h('span', {}, 'Overlay')), 'click', () => setOverlay(!st.overlay)) as HTMLButtonElement;
   const propbar = h('div', { class: 'propbar' },
+    h('div', { class: 'pgroup undo' }, viewBtn('undo', 'Undo', 'Undo the last change  Ctrl+Z', doUndo), viewBtn('redo', 'Redo', 'Redo  Ctrl+Y', doRedo)),
     h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, 'Colour'), propColors),
     h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, 'Weight'), propWidth),
     propStyle, propText, propCloud,
     h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, 'Scale'), scaleControl()),
-    h('div', { class: 'pgroup' }, iconBtn('undo', 'Undo  Ctrl+Z', doUndo), iconBtn('redo', 'Redo  Ctrl+Y', doRedo)),
-    h('div', { class: 'pgroup', hidden: !st.prevPdf }, overlayBtn),
-    h('div', { class: 'grow' }),
-    multiPage ? h('div', { class: 'pgroup' }, iconBtn('prev', 'Previous sheet  PgUp', () => goPage(st.page - 1)), pageLabel!, iconBtn('next', 'Next sheet  PgDn', () => goPage(st.page + 1))) : null,
-    h('div', { class: 'pgroup' }, iconBtn('minus', 'Zoom out  -', () => zoomBy(1 / 1.25)), zoomLabel, iconBtn('plus', 'Zoom in  +', () => zoomBy(1.25)), iconBtn('fit', 'Fit width  0', () => { st.fit = true; fitWidth(); })));
+    h('div', { class: 'pgroup', hidden: !st.prevPdf }, overlayBtn));
 
   // Tool rail
   const rail = h('nav', { class: 'rail', 'aria-label': 'Tools' },
@@ -794,7 +804,9 @@ function workspace(): HTMLElement {
   canvas = h('canvas', { class: 'pdf', 'aria-hidden': 'true' });
   ovCanvas = h('canvas', { class: 'pdf ovc', 'aria-hidden': 'true', hidden: true });
   overlay = s('svg', { class: `ov${st.tool !== 'select' && st.tool !== 'pan' ? ' drawing' : ''}${st.tool === 'pan' ? ' panning' : ''}`, role: 'img', 'aria-label': 'Markups on the drawing' });
-  sheet = h('div', { class: 'sheet' }, canvas, ovCanvas, overlay as unknown as Node);
+  detail = h('canvas', { class: 'pdf detail', 'aria-hidden': 'true', hidden: true }); detailAt = null;
+  turnEl = h('div', { class: 'turn' }, canvas, detail, ovCanvas, overlay as unknown as Node);
+  sheet = h('div', { class: 'sheet' }, turnEl);
   viewer = h('div', { class: 'viewer', tabindex: 0, 'aria-label': 'Drawing' }, sheet);
   readout = h('div', { class: 'readout', hidden: true, 'aria-hidden': 'true' });
   hintEl = h('div', { class: 'hint', role: 'status', 'aria-live': 'polite' });
@@ -803,14 +815,11 @@ function workspace(): HTMLElement {
     const w = e as WheelEvent;
     if (w.ctrlKey || w.metaKey) { e.preventDefault(); zoomAt(w.deltaY < 0 ? 1.12 : 1 / 1.12, w.clientX, w.clientY); }
   }, { passive: false });
+  on(viewer, 'scroll', () => { clearTimeout(detailT); detailT = window.setTimeout(() => void drawDetail(), 140); }, { passive: true });
   bindPinch();
   bindDrawing();
   bindPan();
-  zoomFloatLabel = on(h('button', { class: 'zf-pct', type: 'button', 'aria-label': 'Fit the sheet to the screen', 'data-tip': 'Fit  0' }, '100%'), 'click', () => { st.fit = true; fitWidth(); }) as HTMLButtonElement;
-  const zoomFloat = h('div', { class: 'zoomfloat', role: 'group', 'aria-label': 'Zoom' },
-    iconBtn('minus', 'Zoom out', () => zoomBy(1 / 1.25)), zoomFloatLabel, iconBtn('plus', 'Zoom in', () => zoomBy(1.25)),
-    h('span', { class: 'zf-sep', 'aria-hidden': 'true' }), iconBtn('fit', 'Fit to screen', () => { st.fit = true; fitWidth(); }));
-  const stage = h('div', { class: 'stage' }, viewer, hintEl, ovLegend, readout, zoomFloat);
+  const stage = h('div', { class: 'stage' }, viewer, hintEl, ovLegend, readout);
 
   sideEl = sidePanel();
   panel = h('aside', { class: 'panel', 'aria-label': 'Properties' });
@@ -821,25 +830,58 @@ function workspace(): HTMLElement {
   statusXY = h('span', { class: 'st-xy' }, '–');
   statusScale = on(h('button', { class: 'st-btn', type: 'button', 'aria-label': 'Change scale' }), 'click', () => scaleSel?.focus()) as HTMLButtonElement;
   unitsBtn = on(h('button', { class: 'st-btn st-units', type: 'button', 'aria-label': 'Switch units', 'data-tip': 'Switch metric / feet and inches' }), 'click', toggleUnits) as HTMLButtonElement;
-  statusZoom = h('span', { class: 'st-zoom' });
   statusSaved = h('span', { class: 'st-saved ok' }, 'Saved in this browser');
   st.sheet = 'none';
   const dBtn = on(h('button', { class: `st-btn${st.dock && !phone() ? ' on' : ''}`, type: 'button', 'aria-pressed': String(st.dock && !phone()) }, icon('list', 15), h('span', {}, 'Markups')), 'click', () => {
     if (phone()) { setSheet(st.sheet === 'dock' ? 'none' : 'dock'); return; }
-    st.dock = !st.dock; store.set('ink_dock', st.dock ? '1' : '0');
-    dockEl.classList.toggle('closed', !st.dock); dBtn.classList.toggle('on', st.dock); dBtn.setAttribute('aria-pressed', String(st.dock));
-    requestAnimationFrame(() => { if (st.fit) fitWidth(); });
+    showDock(!st.dock);
   }) as HTMLButtonElement;
   dockBtn = dBtn;
   sideBtn = on(h('button', { class: 'st-btn mob-only', type: 'button', 'aria-pressed': 'false' }, icon('chest', 15), h('span', {}, 'Panels')), 'click', () => setSheet(st.sheet === 'side' ? 'none' : 'side')) as HTMLButtonElement;
   panelBtn = on(h('button', { class: 'st-btn mob-only', type: 'button', 'aria-pressed': 'false' }, icon('select', 15), h('span', {}, 'Details')), 'click', () => setSheet(st.sheet === 'panel' ? 'none' : 'panel')) as HTMLButtonElement;
-  const status = h('footer', { class: 'statusbar' }, statusTool, h('span', { class: 'grow' }), statusXY, statusScale, unitsBtn, statusZoom, statusSaved,
+  const status = h('footer', { class: 'statusbar' }, statusTool, h('span', { class: 'grow' }), statusXY, statusScale, unitsBtn, statusSaved,
     h('span', { class: 'st-ver hide-s' }, `PlanMark ${VERSION}`), sideBtn, panelBtn, dBtn);
 
-  const app = appEl = h('div', { class: `app${st.sideOpen ? ' side-open' : ''}` }, title, propbar,
-    h('div', { class: 'main' }, rail, sideEl, h('div', { class: 'center' }, stage, dockEl), panel), status);
+  status.append(on(h('button', { class: `st-btn desk-only${st.panelOpen ? ' on' : ''}`, type: 'button', 'aria-pressed': String(st.panelOpen), 'data-role': 'panel' }, icon('table', 15), h('span', {}, 'Properties')), 'click', () => showPanel(!st.panelOpen)));
+  const app = appEl = h('div', { class: `app${st.sideOpen ? ' side-open' : ''}${st.panelOpen ? '' : ' panel-off'}` }, title, propbar,
+    h('div', { class: 'main' }, rail, sideEl, h('div', { class: 'center' }, stage, viewBar(multiPage), dockEl), panel), status);
   drawPanel(); drawDock(); showHint(); updateStatus(); drawSide();
   return app;
+}
+
+/* ---------- view bar: sheets, zoom, fit and turn in one place under the drawing ---------- */
+function viewBtn(name: IconName, label: string, tip: string, fn: () => void, cls = ''): HTMLButtonElement {
+  return on(h('button', { class: `vb ${cls}`, type: 'button', 'aria-label': label, 'data-tip': tip }, icon(name, 19), h('span', { class: 'vb-l' }, label)), 'click', fn) as HTMLButtonElement;
+}
+const ZOOMS = [25, 50, 75, 100, 150, 200, 300, 400, 800];
+function viewBar(multiPage: boolean): HTMLElement {
+  pageLabel = multiPage ? h('span', { class: 'pl' }, '') : null;
+  zoomSel = h('select', { class: 'zoom-sel', 'aria-label': 'Zoom', 'data-tip': 'Choose a zoom level' });
+  on(zoomSel, 'change', () => {
+    const v = zoomSel.value;
+    if (v === 'page' || v === 'width') setFit(v); else zoomBy(Number(v) / 100 / st.zoom);
+  });
+  const fp = viewBtn('fitPage', 'Fit page', 'Show the whole sheet  0', () => setFit('page'), 'fit-p');
+  const fw = viewBtn('fitWidth', 'Fit width', 'Fill the width  9', () => setFit('width'), 'fit-w');
+  fitBtns = [fp, fw];
+  turnChip = on(h('button', { class: 'turn-chip', type: 'button', hidden: true, 'data-tip': 'This sheet is turned. Put it back as it was.' }, 'Set upright'), 'click', () => turnView(0)) as HTMLButtonElement;
+  return h('div', { class: 'viewbar', role: 'toolbar', 'aria-label': 'View' },
+    multiPage ? h('div', { class: 'vg' }, iconBtn('prev', 'Previous sheet  PgUp', () => goPage(st.page - 1), 'pg-prev'), pageLabel!, iconBtn('next', 'Next sheet  PgDn', () => goPage(st.page + 1), 'pg-next')) : null,
+    h('div', { class: 'vg' }, iconBtn('minus', 'Zoom out  -', () => zoomBy(1 / 1.25)), zoomSel, iconBtn('plus', 'Zoom in  +', () => zoomBy(1.25))),
+    h('div', { class: 'vg' }, fp, fw),
+    h('div', { class: 'vg' }, viewBtn('turnLeft', 'Rotate left', 'Turn the view left  [\nThe PDF and markups do not change', () => turnView(-90)), viewBtn('turnRight', 'Rotate right', 'Turn the view right  ]\nThe PDF and markups do not change', () => turnView(90)), turnChip));
+}
+function showDock(open: boolean) {
+  st.dock = open; store.set('ink_dock', open ? '1' : '0');
+  dockEl.classList.toggle('closed', !open); dockBtn?.classList.toggle('on', open); dockBtn?.setAttribute('aria-pressed', String(open));
+  drawDock();
+  requestAnimationFrame(() => { if (st.fit) refit(); });
+}
+function showPanel(open: boolean) {
+  st.panelOpen = open; store.set('pm_panel', open ? '1' : '0');
+  appEl?.classList.toggle('panel-off', !open);
+  const b = appEl?.querySelector('[data-role="panel"]'); b?.classList.toggle('on', open); b?.setAttribute('aria-pressed', String(open));
+  requestAnimationFrame(() => { if (st.fit) refit(); });
 }
 
 /* ---------- 2.0 side panel: sheets, Tool Chest, layers, bookmarks, search ---------- */
@@ -852,7 +894,7 @@ function sidePanel(): HTMLElement {
 }
 function openSide(t: SideTab, open = true) {
   st.side = t;
-  if (!phone()) { st.sideOpen = open; store.set('pm_side', open ? '1' : '0'); appEl?.classList.toggle('side-open', open); requestAnimationFrame(() => { if (st.fit) fitWidth(); }); }
+  if (!phone()) { st.sideOpen = open; store.set('pm_side', open ? '1' : '0'); appEl?.classList.toggle('side-open', open); requestAnimationFrame(() => { if (st.fit) refit(); }); }
   else if (st.sheet !== 'side') setSheet('side');
   sideEl.querySelectorAll<HTMLButtonElement>('.stab').forEach((b) => { const onn = b.dataset.side === t && (st.sideOpen || phone()); b.classList.toggle('on', onn); b.setAttribute('aria-selected', String(b.dataset.side === t)); });
   drawSide();
@@ -887,10 +929,10 @@ function sheetsPane(): HTMLElement {
       try {
         const page = await pdf.getPage(i);
         const vp = page.getViewport({ scale: 1 });
-        const v2 = page.getViewport({ scale: 180 / vp.width });
+        const v2 = page.getViewport({ scale: 460 / vp.width }); // sharp on 4K screens at 150-200 %
         const c = h('canvas', {}); c.width = Math.round(v2.width); c.height = Math.round(v2.height);
         await page.render({ canvas: c, viewport: v2 }).promise;
-        cache.set(i, c.toDataURL('image/jpeg', 0.8));
+        cache.set(i, c.toDataURL('image/jpeg', 0.85));
         const img = list.querySelectorAll<HTMLImageElement>('img')[i - 1]; if (img) img.src = cache.get(i)!;
       } catch { /* thumbnail is optional */ }
     }
@@ -1010,7 +1052,7 @@ function layersPane(): HTMLElement {
       }, 'dim') : h('span', { class: 'ib-sp' }));
     return row;
   });
-  const add = h('input', { class: 'in', placeholder: 'New layer, e.g. MEP comments', maxlength: 40, 'aria-label': 'New layer name' });
+  const add = h('input', { class: 'in', placeholder: 'New layer name', maxlength: 40, 'aria-label': 'New layer name' });
   const doAdd = () => {
     const v = add.value.trim(); if (!v) return;
     if (layerList().includes(v)) { toast('That layer already exists.', 'bad'); return; }
@@ -1167,7 +1209,7 @@ async function pickOverlay() {
     ovCache.clear();
     renderApp();
     setOverlay(true);
-  } catch (e) { toast(`Could not open that PDF: ${(e as Error).message}`, 'bad'); } finally { setBusy(null); }
+  } catch (e) { if (!(e instanceof OpenCancelled)) toast(openProblem(e), 'bad'); } finally { setBusy(null); }
 }
 const ovCache = new Map<string, ImageData>();
 function setOverlay(v: boolean) {
@@ -1226,9 +1268,12 @@ async function snapshot(b: { x: number; y: number; w: number; h: number }) {
     const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
     const img = new Image(); img.src = url; await img.decode();
     ctx.drawImage(img, 0, 0, W, H);
-    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/png'));
+    // The picture is saved the way the sheet is turned on screen.
+    const t = turn(), out = turnedSize({ w: W, h: H }, t), oc = h('canvas', {}); oc.width = out.w; oc.height = out.h;
+    const o = oc.getContext('2d')!; o.translate(out.w / 2, out.h / 2); o.rotate((t * Math.PI) / 180); o.drawImage(c, -W / 2, -H / 2);
+    const blob = await new Promise<Blob | null>((r) => oc.toBlob(r, 'image/png'));
     if (!blob) throw new Error('The browser could not make the picture.');
-    snapshotDialog(blob, W, H);
+    snapshotDialog(blob, out.w, out.h);
   } catch (e) { toast(`Snapshot failed: ${(e as Error).message}`, 'bad'); } finally { setBusy(null); drawMarkups(); }
 }
 function snapshotDialog(blob: Blob, W: number, H: number) {
@@ -1252,7 +1297,7 @@ function snapshotDialog(blob: Blob, W: number, H: number) {
 function helpDialog() {
   const kb = (k: string, d: string) => h('li', {}, h('kbd', {}, k), h('span', {}, d));
   const dlg = h('dialog', { class: 'dlg wide help', 'aria-labelledby': 'hp-t' },
-    h('div', { class: 'help-head' }, h('h2', { id: 'hp-t' }, `PlanMark ${VERSION}`), iconBtn('close', 'Close', () => dlg.close())),
+    h('div', { class: 'help-head' }, h('div', { class: 'help-name' }, brandMark(44), h('h2', { id: 'hp-t' }, `PlanMark ${VERSION}`)), iconBtn('close', 'Close', () => dlg.close())),
     h('h3', {}, 'New in this version'),
     h('ul', { class: 'news-list' }, ...NEW_IN_2.map(([ic, t, d]) => h('li', {}, icon(ic, 17), h('span', {}, h('b', {}, t), ' ', d)))),
     h('h3', {}, 'Tools'),
@@ -1260,7 +1305,7 @@ function helpDialog() {
     h('h3', {}, 'Editing and view'),
     h('ul', { class: 'kbds three' }, kb('Enter', 'Finish shape'), kb('Esc', 'Cancel / deselect'), kb('Backspace', 'Remove last point'), kb('Del', 'Delete markup'),
       kb('Ctrl Z', 'Undo'), kb('Ctrl Y', 'Redo'), kb('Ctrl C / V', 'Copy / paste'), kb('Ctrl D', 'Duplicate'), kb('Arrows', 'Nudge (Shift = 10)'), kb('Shift', 'Straight / 45°'),
-      kb('Space', 'Hold to pan'), kb('Ctrl wheel', 'Zoom at cursor'), kb('+ / -', 'Zoom'), kb('0', 'Fit'), kb('PgUp / PgDn', 'Sheets'), kb('?', 'This help')),
+      kb('Space', 'Hold to pan'), kb('Ctrl wheel', 'Zoom at cursor'), kb('+ / -', 'Zoom'), kb('0', 'Fit page'), kb('9', 'Fit width'), kb('[', 'Rotate left'), kb(']', 'Rotate right'), kb('PgUp / PgDn', 'Sheets'), kb('?', 'This help')),
     h('h3', {}, 'On a phone or tablet'),
     h('p', { class: 'muted' }, 'Pinch with two fingers to zoom and move. Tap a tool, then tap or drag on the sheet. Panels, Details and Markups open from the bar at the bottom.'),
     h('p', { class: 'small muted' }, 'Your drawings never leave this device. PlanMark is free and open source (MIT).'));
@@ -1397,8 +1442,18 @@ function scaleControl(): HTMLElement {
   });
   return h('span', { class: 'scale' }, scaleSel, icon('chevron', 14));
 }
+/** A second scale menu, shown inside the Properties panel when a measurement has no scale yet. */
+function scalePicker(): HTMLElement {
+  const sel = h('select', { class: 'in', 'aria-label': 'Set the drawing scale' }, ...scaleOptions('Choose scale'));
+  on(sel, 'change', () => { if (sel.value === 'cal') setTool('calibrate'); else if (sel.value) setScale(scaleFromRatio(Number(sel.value))); });
+  return sel;
+}
 function fillScale() {
   if (!scaleSel) return;
+  scaleSel.replaceChildren(...scaleOptions('Not set'));
+  scaleSel.classList.toggle('unset', !pageScale());
+}
+function scaleOptions(none: string): HTMLElement[] {
   const cur = pageScale();
   const label = cur ? ratioLabel(cur) : '';
   const std = RATIOS.find((r) => `1:${r}` === label);
@@ -1406,12 +1461,11 @@ function fillScale() {
   const arch = ARCH_SCALES.find((a) => Math.abs(a.ratio - ratio) / a.ratio < 0.005);
   const metric = h('optgroup', { label: 'Metric' }, ...RATIOS.map((r) => h('option', { value: String(r), selected: std === r }, `1:${r}`)));
   const imperial = h('optgroup', { label: 'Feet and inches' }, ...ARCH_SCALES.map((a) => h('option', { value: String(a.ratio), selected: arch === a }, a.label)));
-  scaleSel.replaceChildren(
-    h('option', { value: '', selected: !cur }, 'Not set'),
+  return [
+    h('option', { value: '', selected: !cur }, none),
     ...(cur && !std && !arch ? [h('option', { value: 'custom', selected: true, disabled: true }, `${label} calibrated`)] : []),
     ...(getUnits() === 'imperial' ? [imperial, metric] : [metric, imperial]),
-    h('option', { value: 'cal' }, 'Calibrate…'));
-  scaleSel.classList.toggle('unset', !cur);
+    h('option', { value: 'cal' }, 'Calibrate…')];
 }
 function setScale(v: number | undefined, allSheets = false) {
   const p = st.project; if (!p) return;
@@ -1453,6 +1507,8 @@ function showHint() {
   const kids: Node[] = [];
   if (cutFor) kids.push(h('span', { class: 'hint-chip', style: '--c:#d97706' }, 'Cutout'), h('span', {}, 'Click round the part to take out.'));
   if (st.preset && st.presetName) kids.push(h('span', { class: 'hint-chip', style: `--c:${st.color}` }, icon('chest', 14), st.presetName));
+  if (st.tool === 'stamp' && !sel()) kids.push(h('span', { class: 'hint-chip', style: `--c:${st.color}` }, icon('stamp', 14), stampWording()), h('span', {}, 'Click where it goes.'),
+    on(h('button', { class: 'btn ghost xs', type: 'button' }, 'Change wording'), 'click', () => { if (phone()) setSheet('panel'); else showPanel(true); }));
   if (needScale) kids.push(h('span', { class: 'hint-warn' }, 'Scale not set.'), h('span', {}, 'Choose it in the Scale menu or use Calibrate, then measure.'));
   if (multi) {
     kids.push(h('span', {}, multi.kind === 'count' ? `${multi.pts.length} counted` : multi.kind === 'angle' ? `${multi.pts.length} of 3 points` : `${multi.pts.length} point${multi.pts.length === 1 ? '' : 's'}`));
@@ -1469,9 +1525,22 @@ function updateStatus() {
   const sc = pageScale();
   statusScale.textContent = sc ? `Scale ${ratioLabel(sc)}` : 'Scale not set';
   statusScale.classList.toggle('warn', !sc);
-  statusZoom.textContent = `${Math.round(st.zoom * 100)}%`;
   if (unitsBtn) unitsBtn.textContent = getUnits() === 'imperial' ? 'ft-in' : 'Metric';
-  if (pageLabel) pageLabel.textContent = `${st.page} / ${st.project!.pages.length}`;
+  if (pageLabel) {
+    const n = st.project!.pages.length;
+    pageLabel.replaceChildren(h('span', { class: 'pl-w' }, 'Sheet '), `${st.page} / ${n}`);
+    appEl?.querySelectorAll<HTMLButtonElement>('.pg-prev').forEach((b) => { b.disabled = st.page <= 1; });
+    appEl?.querySelectorAll<HTMLButtonElement>('.pg-next').forEach((b) => { b.disabled = st.page >= n; });
+  }
+  updateView();
+}
+function updateView() {
+  if (!zoomSel) return;
+  const pc = Math.round(st.zoom * 100);
+  zoomSel.replaceChildren(h('option', { value: String(pc), selected: true }, `${pc}%`), h('option', { value: 'page' }, 'Fit page'), h('option', { value: 'width' }, 'Fit width'),
+    ...ZOOMS.filter((z) => z !== pc).map((z) => h('option', { value: String(z) }, `${z}%`)));
+  fitBtns.forEach((b, i) => { const onn = st.fit && st.fitMode === (i ? 'width' : 'page'); b.classList.toggle('on', onn); b.setAttribute('aria-pressed', String(onn)); });
+  turnChip.hidden = !turn();
 }
 function fmtCoord(v: number): string {
   const sc = pageScale();
@@ -1521,49 +1590,93 @@ function pasteCopy(src: Markup, offset = 14) {
 
 /* ---------- page / zoom ---------- */
 function pageSize() { const p = st.project!; return p.pages[st.page - 1] ?? { w: 595, h: 842 }; }
-function fitWidth() {
+const turn = (): Turn => st.turns[st.page] ?? 0;
+/** The sheet as it lies on screen, at 100 %. */
+const shownSize = () => turnedSize(pageSize(), turn());
+function refit() {
   if (!viewer) return;
-  const { w, h: hh } = pageSize();
-  const byW = (viewer.clientWidth - 48) / w, byH = (viewer.clientHeight - 48) / hh;
-  st.zoom = Math.max(0.1, window.innerWidth < 900 ? byW : Math.min(byW, Math.max(byH, byW * 0.6)));
+  const { w, h: hh } = shownSize(), pad = phone() ? 20 : 48;
+  const byW = (viewer.clientWidth - pad) / w, byH = (viewer.clientHeight - pad) / hh;
+  st.zoom = Math.max(0.05, st.fitMode === 'width' ? byW : Math.min(byW, byH));
   void drawPage();
 }
-function zoomBy(f: number) {
-  const r = viewer.getBoundingClientRect();
-  zoomAt(f, r.left + r.width / 2, r.top + r.height / 2);
-}
+function setFit(mode: 'page' | 'width') { st.fit = true; st.fitMode = mode; refit(); }
+const viewCentre = () => { const r = viewer.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] as const; };
+function zoomBy(f: number) { const [x, y] = viewCentre(); zoomAt(f, x, y); }
 function zoomAt(f: number, cx: number, cy: number) {
   const before = st.zoom;
-  st.zoom = Math.min(8, Math.max(0.1, st.zoom * f));
+  st.zoom = Math.min(8, Math.max(0.05, st.zoom * f));
   st.fit = false;
   const sr = sheet.getBoundingClientRect();
   const px = (cx - sr.left) / before, py = (cy - sr.top) / before;
-  const vr = viewer.getBoundingClientRect();
-  void drawPage().then(() => {
-    const nr = sheet.getBoundingClientRect();
-    viewer.scrollLeft += nr.left + px * st.zoom - cx;
-    viewer.scrollTop += nr.top + py * st.zoom - cy;
-    void vr;
-  });
+  sizeSheet();
+  const nr = sheet.getBoundingClientRect();
+  viewer.scrollLeft += nr.left + px * st.zoom - cx;
+  viewer.scrollTop += nr.top + py * st.zoom - cy;
+  void drawPage();
+}
+/** Turn the view of this sheet. Only the view: markups, quantities and exports stay as they are. */
+function turnView(by: 90 | -90 | 0) {
+  const [cx, cy] = viewCentre(), mid = toPage({ clientX: cx, clientY: cy });
+  const next = by ? addTurn(turn(), by) : 0;
+  if (next) st.turns[st.page] = next; else delete st.turns[st.page];
+  store.set(turnKey(), JSON.stringify(st.turns));
+  if (st.fit) { refit(); return; }
+  sizeSheet(); centreOn(mid); void drawPage();
+}
+function centreOn(p: Pt, behavior: ScrollBehavior = 'auto') {
+  const [x, y] = toTurned(p, pageSize(), turn());
+  const sr = sheet.getBoundingClientRect(), vr = viewer.getBoundingClientRect();
+  viewer.scrollTo({ left: sr.left - vr.left + viewer.scrollLeft + x * st.zoom - viewer.clientWidth / 2, top: sr.top - vr.top + viewer.scrollTop + y * st.zoom - viewer.clientHeight / 2, behavior });
+}
+const turnKey = () => `pm_turn_${st.project!.fileName}_${st.project!.pages.length}`;
+function loadTurns(): Record<number, Turn> {
+  const out: Record<number, Turn> = {};
+  try { for (const [k, v] of Object.entries(JSON.parse(store.get(turnKey()) ?? '{}') as Record<string, unknown>)) if (v === 90 || v === 180 || v === 270) out[Number(k)] = v; } catch { /* start upright */ }
+  return out;
 }
 function goPage(n: number) {
   const p = st.project!; if (n < 1 || n > p.pages.length) return;
   cancelMulti();
-  st.page = n; st.selected = null;
+  st.page = n; st.selected = null; hideDetail();
   if (st.flash && st.flash.page !== n) st.flash = null;
-  if (st.fit) fitWidth(); else void drawPage();
+  if (st.fit) refit(); else void drawPage();
   drawPanel(); drawDock(); markThumb();
 }
 /** Resize the sheet to the current zoom (the canvas is stretched until it is drawn again). */
 function sizeSheet() {
   const { w, h: hh } = pageSize();
-  sheet.style.width = `${w * st.zoom}px`; sheet.style.height = `${hh * st.zoom}px`;
+  const t = turn(), d = shownSize(), W = w * st.zoom, H = hh * st.zoom;
+  sheet.style.width = `${d.w * st.zoom}px`; sheet.style.height = `${d.h * st.zoom}px`;
+  turnEl.style.width = `${W}px`; turnEl.style.height = `${H}px`;
+  turnEl.style.transform = t === 90 ? `translate(${H}px,0) rotate(90deg)` : t === 180 ? `translate(${W}px,${H}px) rotate(180deg)` : t === 270 ? `translate(0,${W}px) rotate(270deg)` : '';
+  if (detailAt) placeDetail(detailAt);
   canvas.style.width = `${w * st.zoom}px`; canvas.style.height = `${hh * st.zoom}px`;
   if (ovCanvas) { ovCanvas.style.width = `${w * st.zoom}px`; ovCanvas.style.height = `${hh * st.zoom}px`; }
   overlay.setAttribute('viewBox', `0 0 ${w} ${hh}`);
   overlay.setAttribute('width', String(w * st.zoom)); overlay.setAttribute('height', String(hh * st.zoom));
-  if (zoomLabel) zoomLabel.textContent = `${Math.round(st.zoom * 100)}%`;
-  if (zoomFloatLabel) zoomFloatLabel.textContent = `${Math.round(st.zoom * 100)}%`;
+  updateView();
+}
+/* Big sheets zoomed in: the whole-sheet picture is limited in size, so the part on screen is drawn again, sharp, on top. */
+let detailT = 0, detailSeq = 0;
+function hideDetail() { detailSeq++; detailAt = null; if (detail) detail.hidden = true; }
+function placeDetail(r: Region) {
+  detail.style.left = `${r.x * st.zoom}px`; detail.style.top = `${r.y * st.zoom}px`; detail.style.width = `${r.w * st.zoom}px`; detail.style.height = `${r.h * st.zoom}px`;
+}
+async function drawDetail() {
+  const pdf = st.pdf, p = st.project; if (!pdf || !p || !viewer) return;
+  const seq = ++detailSeq, size = pageSize(), pg = st.page, z = st.zoom;
+  if (!needsDetail(size, z)) { hideDetail(); return; }
+  const v = viewer.getBoundingClientRect(), a = toPage({ clientX: v.left - 60, clientY: v.top - 60 }), b = toPage({ clientX: v.right + 60, clientY: v.bottom + 60 });
+  const x = Math.max(0, Math.min(a[0], b[0])), y = Math.max(0, Math.min(a[1], b[1]));
+  const r: Region = { x, y, w: Math.min(size.w, Math.max(a[0], b[0])) - x, h: Math.min(size.h, Math.max(a[1], b[1])) - y };
+  if (r.w < 1 || r.h < 1) return;
+  try {
+    const out = await renderRegion(await pdf.getPage(pg), r, z, !!p.imported);
+    if (!out || seq !== detailSeq || pg !== st.page || pdf !== st.pdf) return;
+    detail.width = out.canvas.width; detail.height = out.canvas.height; detail.getContext('2d')!.drawImage(out.canvas, 0, 0);
+    detailAt = out.r; placeDetail(out.r); detail.hidden = false;
+  } catch (e) { console.error(e); }
 }
 let drawSeq = 0;
 async function drawPage() {
@@ -1578,10 +1691,11 @@ async function drawPage() {
   if (st.overlay) void drawOverlay();
   const page = await pdf.getPage(st.page);
   if (seq !== drawSeq) return;
+  void drawDetail();
   try { await renderPage(page, canvas, st.zoom, !!st.project?.imported); } catch (e) { console.error(e); }
 }
 let resizeT = 0;
-on(window, 'resize', () => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { if (st.project && st.fit) fitWidth(); }, 150); });
+on(window, 'resize', () => { clearTimeout(resizeT); resizeT = window.setTimeout(() => { if (st.project && st.fit) refit(); }, 150); });
 
 /* ---------- sheet thumbnails (now in the side panel) ---------- */
 function markThumb() {
@@ -1592,6 +1706,8 @@ function markThumb() {
 const sel = () => st.project?.markups.find((m) => m.id === st.selected) ?? null;
 const scaleOf = (m: Markup) => st.project?.scales[String(m.page)];
 
+/** Number tags and quantities stay readable when the view is turned. */
+const upright = (x: number, y: number): Record<string, string> => (turn() ? { transform: `rotate(${-turn()} ${x} ${y})` } : {});
 function markupNode(m: Markup, draft = false): SVGGElement {
   const g = s('g', { class: `mk${m.id === st.selected ? ' sel' : ''}${m.status === 'void' ? ' void' : ''}${draft ? ' draft' : ''}${isLocked(m) ? ' locked' : ''}`, 'data-id': m.id,
     ...(m.opacity && m.opacity < 1 ? { opacity: m.opacity } : {}) });
@@ -1607,10 +1723,10 @@ function markupNode(m: Markup, draft = false): SVGGElement {
   } else if (m.kind === 'stamp') {
     const b = stampBox(m);
     g.append(s('path', { d: toSvgD(shapePath(m)), fill: 'rgba(255,255,255,.88)', stroke: m.color, 'stroke-width': w }));
-    let y = b.y + 5;
-    for (const l of stampLines(m)) {
+    let y = b.y + 5 * stampScale(m);
+    for (const [i, l] of stampLines(m).entries()) {
       y += l.size * 1.1;
-      g.append(s('text', { x: b.x + b.w / 2, y, 'text-anchor': 'middle', fill: m.color, 'font-size': l.size, 'font-weight': l.size > 10 ? 700 : 400, 'font-family': "Helvetica, Arial, 'Noto Naskh Arabic', sans-serif" }, l.text || ' '));
+      g.append(s('text', { x: b.x + b.w / 2, y, 'text-anchor': 'middle', fill: m.color, 'font-size': l.size, 'font-weight': i === 0 ? 700 : 400, 'font-family': "Helvetica, Arial, 'Noto Naskh Arabic', sans-serif" }, l.text || ' '));
       y += l.size * 0.2;
     }
   } else if (m.kind === 'text') {
@@ -1639,15 +1755,15 @@ function markupNode(m: Markup, draft = false): SVGGElement {
     }
     g.append(s('path', { d, class: 'pick', fill: closed || m.kind === 'callout' ? 'transparent' : 'none', stroke: 'transparent', 'stroke-width': 10 }));
   }
-  const q = MEASURE_KINDS.includes(m.kind) && ((m.kind !== 'area' && m.kind !== 'perimeter') || m.pts.length > 2) && !draft ? quantity(m, scaleOf(m)) : null;
+  const q = ((m.kind !== 'area' && m.kind !== 'perimeter') || m.pts.length > 2) && !draft ? sheetQuantity(m, scaleOf(m)) : null;
   if (q) {
     const [x, y] = labelAnchor(m);
-    g.append(s('text', { x, y, class: `qty${Number.isNaN(q.value) ? ' none' : ''}`, fill: m.color, 'text-anchor': m.kind === 'count' ? 'start' : 'middle', 'font-size': 9 }, q.text));
+    g.append(s('text', { x, y, ...upright(x, y), class: `qty${Number.isNaN(q.value) ? ' none' : ''}`, fill: m.color, 'text-anchor': m.kind === 'count' ? 'start' : 'middle', 'font-size': 9 }, q.text));
   }
   if (!draft) {
     const [cx, cy] = tagCenter(m);
     g.append(s('circle', { cx, cy, r: TAG_R, fill: m.color, class: 'tag' }),
-      s('text', { x: cx, y: cy + 3, 'text-anchor': 'middle', class: 'tagn', 'font-size': String(m.n).length > 2 ? 6.5 : 8 }, String(m.n)));
+      s('text', { x: cx, y: cy + 3, ...upright(cx, cy), 'text-anchor': 'middle', class: 'tagn', 'font-size': String(m.n).length > 2 ? 6.5 : 8 }, String(m.n)));
   }
   if (m.id === st.selected && !draft) {
     const b = markupBox(m);
@@ -1707,8 +1823,8 @@ function hideReadout() { if (readout) readout.hidden = true; }
 /* ---------- drawing interaction ---------- */
 function toPage(e: { clientX: number; clientY: number }): Pt {
   const r = overlay.getBoundingClientRect();
-  const { w, h: hh } = pageSize();
-  return [((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * hh];
+  const d = shownSize();
+  return fromTurned([((e.clientX - r.left) / r.width) * d.w, ((e.clientY - r.top) / r.height) * d.h], pageSize(), turn());
 }
 
 let spaceDown = false;
@@ -1801,9 +1917,10 @@ function bindDrawing() {
     if (kind === 'text' || kind === 'stamp') {
       draft = null;
       const by = st.author ? ` · ${st.author}` : '';
-      const m: Markup = { ...base, pts: [p], text: kind === 'text' ? pr.text ?? 'Text' : `${pr.text ?? STAMPS[0]}\n${today()}${by}` };
+      const m: Markup = { ...base, pts: [p], text: kind === 'text' ? pr.text ?? 'Text' : `${stampWording()}\n${today()}${by}`, ...(kind === 'stamp' && stampSizeFor(pageSize()) ? { fs: stampSizeFor(pageSize()) } : {}) };
       commit([...proj.markups, m]);
-      st.selected = m.id; drawAll(); focusField('text');
+      st.selected = m.id; drawAll(); showHint();
+      if (kind === 'text') focusField('text');
       return;
     }
     draft = kind === 'pen' ? { ...base, pts: [p] } : base;
@@ -1916,25 +2033,51 @@ function remove(id: string) {
 }
 function focusField(which: 'note' | 'text') {
   if (phone()) setSheet('panel');
+  else if (!st.panelOpen && which === 'text') showPanel(true);
   requestAnimationFrame(() => { const el = panel.querySelector<HTMLTextAreaElement>(`[data-field="${which}"]`); el?.focus(); el?.select(); });
 }
 function selectMarkup(m: Markup) {
   st.selected = m.id;
   if (phone() && st.sheet === 'dock') setSheet('none');
-  if (m.page !== st.page) { st.page = m.page; markThumb(); if (st.fit) fitWidth(); else void drawPage(); }
+  if (m.page !== st.page) { st.page = m.page; hideDetail(); markThumb(); if (st.fit) refit(); else void drawPage(); }
   drawAll(); scrollTo(m);
 }
 function scrollTo(m: Markup) {
   const b = markupBox(m);
-  const sr = sheet.getBoundingClientRect(), vr = viewer.getBoundingClientRect();
-  const cx = sr.left - vr.left + viewer.scrollLeft + (b.x + b.w / 2) * st.zoom;
-  const cy = sr.top - vr.top + viewer.scrollTop + (b.y + b.h / 2) * st.zoom;
-  viewer.scrollTo({ left: cx - viewer.clientWidth / 2, top: cy - viewer.clientHeight / 2, behavior: 'smooth' });
+  centreOn([b.x + b.w / 2, b.y + b.h / 2], 'smooth');
 }
 
 /* ---------- properties panel ---------- */
 function myStamps(): string[] {
   try { const v = JSON.parse(store.get('pm_stamps') ?? '[]') as unknown; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 12) : []; } catch { return []; }
+}
+/** What the next stamp says: a Tool Chest stamp, else the wording picked in Properties. */
+const stampWording = () => (st.preset?.text ?? st.stampText).split('\n')[0]!;
+function stampPicker(current: string, color: string, pick: (x: string) => void): HTMLElement {
+  const mine = myStamps();
+  const add = h('input', { class: 'in', placeholder: 'Your own wording', maxlength: 40, 'aria-label': 'New stamp wording' });
+  const save = () => {
+    const v = add.value.trim().toUpperCase(); if (!v) return;
+    store.set('pm_stamps', JSON.stringify([v, ...mine.filter((x) => x !== v)].slice(0, 12)));
+    pick(v);
+  };
+  on(add, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); save(); } });
+  return h('div', { class: 'stamp-wrap' },
+    h('div', { class: 'stamp-grid' }, ...[...STAMPS, ...mine].map((x) => on(h('button', { type: 'button', 'aria-pressed': String(x === current), class: `stamp-b${x === current ? ' on' : ''}${mine.includes(x) ? ' mine' : ''}`, style: `--c:${color}` }, x), 'click', () => pick(x)))),
+    h('div', { class: 'stamp-add' }, add, on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('plus', 15), 'Save'), 'click', save)),
+    mine.length ? on(h('button', { class: 'linkish', type: 'button' }, 'Clear my stamps'), 'click', () => { store.set('pm_stamps', '[]'); drawPanel(); }) : null);
+}
+/** Shown while the Stamp tool is on, before anything is placed. */
+function stampPanel(): HTMLElement {
+  const signed = () => `${today()}${st.author ? ` · ${st.author}` : ''}`;
+  const line = h('small', {}, signed());
+  const name = h('input', { class: 'in', id: 'f-sname', value: st.author, placeholder: 'Your name' });
+  on(name, 'input', () => { st.author = name.value.trim(); store.set('ink_author', st.author); line.textContent = signed(); });
+  return h('div', { class: 'pwrap' },
+    section('Next stamp', h('div', { class: 'stamp-show', style: `--c:${st.color}` }, h('b', {}, stampWording()), line),
+      h('p', { class: 'small muted' }, 'Pick the wording, then click on the drawing.'),
+      stampPicker(stampWording(), st.color, (x) => { st.stampText = x; st.preset = null; st.presetName = ''; drawPanel(); showHint(); })),
+    section('Signed by', h('div', { class: 'fld' }, h('label', { for: 'f-sname' }, 'Name on the stamp'), name)));
 }
 function groupNames(): string[] {
   const seen = new Set<string>();
@@ -1942,9 +2085,9 @@ function groupNames(): string[] {
   return [...seen];
 }
 function qtyText(m: Markup): { main: string; sub: string; missing: boolean } {
-  const q = quantity(m, scaleOf(m));
+  const q = quantity(m, scaleOf(m)) ?? lineLength(m, scaleOf(m));
   if (!q) return { main: '', sub: '', missing: false };
-  if (Number.isNaN(q.value)) return { main: 'Scale not set', sub: 'Set the scale for this sheet, or calibrate.', missing: true };
+  if (Number.isNaN(q.value)) return { main: 'Scale not set', sub: 'Choose the scale of this sheet, or calibrate on a known dimension.', missing: true };
   const d = derived(m, scaleOf(m));
   if (d) return { main: d.text, sub: `${q.text} × ${formatLength(m.depth!)} ${m.kind === 'length' ? 'high' : 'deep'}`, missing: false };
   return { main: q.text, sub: q.extra ?? (m.kind === 'count' ? 'items counted' : `at ${ratioLabel(scaleOf(m)!)}`), missing: false };
@@ -1969,7 +2112,11 @@ function section(title: string, ...kids: (Node | null)[]): HTMLElement {
 function drawPanel() {
   if (!panel || !st.project) return;
   const m = sel();
-  panel.replaceChildren(sheetTop(m ? `${KIND_LABEL[m.kind]} ${m.n}` : 'Drawing details', 'panel'), m ? markupPanel(m) : documentPanel());
+  const stamping = !m && st.tool === 'stamp';
+  panel.replaceChildren(sheetTop(m ? `${KIND_LABEL[m.kind]} ${m.n}` : stamping ? 'Stamp' : 'Drawing details', 'panel'),
+    on(h('button', { class: 'panel-open', type: 'button', 'aria-label': 'Show properties' }, icon('prev', 16), h('span', {}, 'Properties')), 'click', () => showPanel(true)),
+    h('div', { class: 'pane-h desk-only' }, h('b', {}, 'Properties'), iconBtn('next', 'Hide this panel', () => showPanel(false), 'tip-l')),
+    m ? markupPanel(m) : stamping ? stampPanel() : documentPanel());
 }
 
 function markupPanel(m: Markup): HTMLElement {
@@ -1994,27 +2141,19 @@ function markupPanel(m: Markup): HTMLElement {
   let stamp: HTMLElement | null = null;
   if (m.kind === 'stamp') {
     const first = (m.text ?? '').split('\n')[0] ?? '';
-    const pick = (x: string) => { const rest = (m.text ?? '').split('\n').slice(1); update(m.id, { text: [x, ...rest].join('\n') }); drawPanel(); drawDock(); };
-    const mine = myStamps();
-    const add = h('input', { class: 'in', placeholder: 'Your own stamp, e.g. CHECKED BY QA', maxlength: 40, 'aria-label': 'New stamp wording' });
-    const save = () => {
-      const v = add.value.trim().toUpperCase(); if (!v) return;
-      store.set('pm_stamps', JSON.stringify([v, ...mine.filter((x) => x !== v)].slice(0, 12)));
-      pick(v);
-    };
-    on(add, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') { e.preventDefault(); save(); } });
-    stamp = h('div', { class: 'stamp-wrap' },
-      h('div', { class: 'stamp-grid' }, ...[...STAMPS, ...mine].map((x) => on(h('button', { type: 'button', class: `stamp-b${x === first ? ' on' : ''}${mine.includes(x) ? ' mine' : ''}`, style: `--c:${m.color}` }, x), 'click', () => pick(x)))),
-      h('div', { class: 'stamp-add' }, add, on(h('button', { class: 'btn ghost xs', type: 'button' }, icon('plus', 15), 'Save'), 'click', save)),
-      mine.length ? on(h('button', { class: 'linkish', type: 'button' }, 'Clear my stamps'), 'click', () => { store.set('pm_stamps', '[]'); drawPanel(); }) : null);
+    stamp = stampPicker(first, m.color, (x) => { st.stampText = x; update(m.id, { text: [x, ...(m.text ?? '').split('\n').slice(1)].join('\n') }); drawPanel(); drawDock(); });
   }
   let qty: HTMLElement | null = null;
-  if (MEASURE_KINDS.includes(m.kind)) {
+  const plainLine = LINE_KINDS.includes(m.kind);
+  if (MEASURE_KINDS.includes(m.kind) || plainLine) {
     const t = qtyText(m);
+    const show = h('input', { type: 'checkbox', checked: !!m.showLen, disabled: isLocked(m) });
+    on(show, 'change', () => update(m.id, { showLen: show.checked || undefined }));
     qty = h('div', { class: `qty-block${t.missing ? ' missing' : ''}` },
-      h('span', { class: 'qty-k' }, KIND_LABEL[m.kind]),
+      h('span', { class: 'qty-k' }, plainLine ? 'Length' : KIND_LABEL[m.kind]),
       h('b', { class: 'qty-main' }, t.main), h('span', { class: 'qty-sub' }, t.sub),
-      t.missing ? on(h('button', { class: 'btn ghost xs', type: 'button' }, 'Calibrate'), 'click', () => setTool('calibrate')) : null);
+      t.missing ? h('div', { class: 'qty-scale' }, scalePicker(), on(h('button', { class: 'btn ghost xs', type: 'button' }, 'Calibrate'), 'click', () => setTool('calibrate'))) : null,
+      plainLine && !t.missing ? h('label', { class: 'check' }, show, ' Show length on the drawing') : null);
   }
   // 2.0: symbol picker, layer, lock, comments
   const symPick = m.kind === 'symbol' ? h('div', { class: 'sym-grid small' }, ...SYMBOLS.map((x) => on(h('button', { class: `sym-b${m.symbol === x.id ? ' on' : ''}`, type: 'button', 'data-tip': x.label, 'aria-label': x.label, style: `--c:${m.color}` }, symbolGlyph(x.id, 24)), 'click', () => {
@@ -2148,7 +2287,7 @@ function rateRow(g: { group: string; length: number; area: number; volume: numbe
 }
 function costTotal(groups: { group: string; length: number; area: number; volume: number; count: number }[]): HTMLElement | null {
   const p = st.project!;
-  const cur = h('input', { class: 'in cur', value: p.currency ?? '', placeholder: 'Currency, e.g. AED', maxlength: 8, 'aria-label': 'Currency' });
+  const cur = h('input', { class: 'in cur', value: p.currency ?? '', placeholder: 'Currency', maxlength: 8, 'aria-label': 'Currency' });
   on(cur, 'change', () => { p.currency = cur.value.trim() || undefined; persist(); drawPanel(); });
   const total = groups.reduce((s, g) => s + rowCost(g, p.rates?.[g.group]), 0);
   return h('div', { class: 'cost-total' }, cur, h('span', {}, 'Total'), h('b', {}, `${p.currency ?? ''} ${total.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim()));
@@ -2166,7 +2305,7 @@ function addLegend() {
 function columnsSection(): HTMLElement {
   const p = st.project!;
   const cols = p.columns ?? [];
-  const add = h('input', { class: 'in', placeholder: 'New column, e.g. Trade, RFI no.', maxlength: 40, 'aria-label': 'New column name' });
+  const add = h('input', { class: 'in', placeholder: 'Column name', maxlength: 40, 'aria-label': 'New column name' });
   const doAdd = () => { const v = add.value.trim(); if (!v || cols.includes(v)) return; p.columns = [...cols, v]; persist(); drawPanel(); drawDock(); };
   on(add, 'keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') doAdd(); });
   return section('Markups list columns',
@@ -2204,7 +2343,7 @@ function rowsFor(): Markup[] {
       case 'n': return m.n; case 'kind': return KIND_LABEL[m.kind]; case 'page': return m.page;
       case 'note': return describe(m).toLowerCase(); case 'status': return STATUSES.indexOf(m.status);
       case 'author': return m.author.toLowerCase(); case 'date': return m.date;
-      case 'qty': { const x = quantity(m, scaleOf(m)); return x && !Number.isNaN(x.value) ? x.value : -1; }
+      case 'qty': { const x = listQuantity(m, scaleOf(m)); return x && !Number.isNaN(x.value) ? x.value : -1; }
     }
   };
   return p.markups
@@ -2227,7 +2366,7 @@ function drawDock() {
   const rows = rowsFor();
   for (const id of [...st.checked]) if (!p.markups.some((m) => m.id === id)) st.checked.delete(id);
   const focusSearch = document.activeElement === searchEl;
-  searchEl = h('input', { class: 'in search', type: 'search', placeholder: 'Search markups and comments', 'aria-label': 'Search markups', value: st.query });
+  searchEl = h('input', { class: 'in search', type: 'search', placeholder: 'Search the list', 'aria-label': 'Search markups', value: st.query });
   on(searchEl, 'input', () => { st.query = searchEl!.value; drawDock(); });
   const filters = h('div', { class: 'seg small', role: 'radiogroup', 'aria-label': 'Show' },
     ...(['all', 'open', 'page'] as const).map((f) => on(h('button', { type: 'button', role: 'radio', 'aria-checked': String(st.filter === f), class: `seg-b${st.filter === f ? ' on' : ''}` },
@@ -2252,7 +2391,7 @@ function drawDock() {
   const checkAll = h('input', { type: 'checkbox', class: 'chk', 'aria-label': 'Select all shown', checked: allOn });
   on(checkAll, 'change', () => { for (const m of rows) { if (checkAll.checked) st.checked.add(m.id); else st.checked.delete(m.id); } drawDock(); });
   const body = h('tbody', {}, ...rows.map((m) => {
-    const q = quantity(m, scaleOf(m));
+    const q = listQuantity(m, scaleOf(m));
     const def = ALL_TOOLS.find((x) => x.t === m.kind) ?? ALL_TOOLS[0]!;
     const ck = h('input', { type: 'checkbox', class: 'chk', 'aria-label': `Select markup ${m.n}`, checked: st.checked.has(m.id) });
     on(ck, 'click', (e) => e.stopPropagation());
@@ -2312,7 +2451,8 @@ function drawDock() {
     on(h('button', { class: 'btn ghost xs hide-s', type: 'button', 'data-tip': 'CSV for any spreadsheet' }, 'CSV'), 'click', exportCsv));
   dockEl.replaceChildren(
     sheetTop('Markups', 'dock'),
-    h('div', { class: 'dock-h' }, icon('list', 16), h('b', {}, 'Markups list'), filters, more, h('span', { class: 'grow' }), searchEl, exp),
+    h('div', { class: 'dock-h' }, h('b', {}, 'Markups list'), st.dock || phone() ? null : h('span', { class: 'dock-n' }, `${p.markups.length} markup${p.markups.length === 1 ? '' : 's'}, ${p.markups.filter((m) => m.status === 'open').length} open`), filters, more, h('span', { class: 'grow' }), searchEl, exp,
+      on(h('button', { class: 'btn ghost xs dock-t', type: 'button', 'aria-expanded': String(st.dock) }, icon('chevron', 15), st.dock ? 'Hide list' : 'Show list'), 'click', () => showDock(!st.dock))),
     ...(bulk ? [bulk] : []),
     table);
   dockEl.classList.toggle('has-bulk', !!bulk);
@@ -2344,7 +2484,9 @@ on(document, 'keydown', (ev) => {
     e.preventDefault();
     const m = sel(); if (!m || isLocked(m)) return;
     const step = (e.shiftKey ? 10 : 1) / Math.max(st.zoom, 0.25);
-    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+    const ax = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, ay = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+    // Arrows follow the screen, also when the sheet is turned.
+    const z = fromTurned([0, 0], pageSize(), turn()), q = fromTurned([ax, ay], pageSize(), turn()), dx = q[0] - z[0], dy = q[1] - z[1];
     const p = st.project!;
     commit(p.markups.map((x) => (x.id === m.id ? move(x, dx, dy) : x)));
     drawMarkups();
@@ -2352,7 +2494,10 @@ on(document, 'keydown', (ev) => {
   }
   if (e.key === '+' || e.key === '=') { zoomBy(1.25); return; }
   if (e.key === '-') { zoomBy(1 / 1.25); return; }
-  if (e.key === '0') { st.fit = true; fitWidth(); return; }
+  if (e.key === '0') { setFit('page'); return; }
+  if (e.key === '9') { setFit('width'); return; }
+  if (e.key === '[') { turnView(-90); return; }
+  if (e.key === ']') { turnView(90); return; }
   if (e.key === 'PageDown') { goPage(st.page + 1); return; }
   if (e.key === 'PageUp') { goPage(st.page - 1); return; }
   const t = ALL_TOOLS.find((x) => x.key === e.key.toUpperCase());

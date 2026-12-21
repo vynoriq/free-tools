@@ -1,9 +1,9 @@
 import { PDFDocument, PDFHexString, PDFName, PDFOperator, PDFOperatorNames, PDFNumber, PDFRef, PDFString, StandardFonts, TextRenderingMode, beginText, endText, popGraphicsState, pushGraphicsState, rgb, degrees, setFontAndSize, setTextMatrix, setTextRenderingMode, showText, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import { FILLABLE, strokeOf, type Markup, type Project, type Pt } from './types';
-import { circlePath, fsOf, noteBox, displayToPdf, rectPath, shapePath, stampBox, stampLines, tagCenter, toSvgD, TAG_R } from './geometry';
+import { circlePath, fsOf, noteBox, displayToPdf, rectPath, shapePath, stampBox, stampLines, stampScale, tagCenter, toSvgD, TAG_R } from './geometry';
 import { symbolSolid, symbolText } from './symbols';
 import { removeMarkupAnnots, writeAnnotations } from './annots';
-import { labelAnchor, quantity, quantityLine, quantityPlain, takeoff, unitColumns } from './measure';
+import { labelAnchor, quantityLine, quantityPlain, sheetQuantity, takeoff, unitColumns } from './measure';
 import { KIND_LABEL, STATUS_LABEL, describe, hiddenLayers, latin1, layerName, repliesLine } from './project';
 
 function hex(c: string) {
@@ -115,7 +115,7 @@ async function prepareMarkupText(m: Markup) {
   if (!TX) return;
   const FS = fsOf(m);
   if (m.kind === 'text' || noteBox(m)) for (const l of (m.text ?? '').split('\n')) await TX.need(l, FS, m.color, false);
-  if (m.kind === 'stamp') for (const l of stampLines(m)) await TX.need(l.text, l.size, m.color, l.size > 10);
+  if (m.kind === 'stamp') for (const l of stampLines(m)) await TX.need(l.text, l.size, m.color, l === stampLines(m)[0]);
   const t = m.kind === 'symbol' ? symbolText(m) : null;
   if (t) await TX.need(t.text, t.size, m.color, true);
 }
@@ -184,17 +184,17 @@ function drawMarkup(page: PDFPage, m: Markup, map: PageMap, font: PDFFont, bold:
   }
   if (m.kind === 'stamp') {
     const b = stampBox(m);
-    let y = b.y + 5;
-    for (const l of stampLines(m)) {
+    let y = b.y + 5 * stampScale(m);
+    for (const [i, l] of stampLines(m).entries()) {
       y += l.size * 1.1;
-      const f = l.size > 10 ? bold : font;
-      const w = lineWidth(l.text, l.size, f, m.color, l.size > 10);
+      const title = i === 0, f = title ? bold : font;
+      const w = lineWidth(l.text, l.size, f, m.color, title);
       const [x, yy] = displayToPdf([b.x + (b.w - w) / 2, y], map.rotate, map.box);
-      putLine(page, l.text, x, yy, l.size, f, m.color, opacity, map.rotate, l.size > 10);
+      putLine(page, l.text, x, yy, l.size, f, m.color, opacity, map.rotate, title);
       y += l.size * 0.2;
     }
   }
-  const q = quantity(m, mmPerPt);
+  const q = sheetQuantity(m, mmPerPt);
   if (q) {
     // Standard fonts have no reliable superscript two, so "m²" is drawn as m + a raised small 2.
     const plain = latin1(q.unit === 'deg' ? q.text : quantityPlain(q));
@@ -263,8 +263,12 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return out;
 }
 
-/** Append the redline log as A4 landscape pages. */
-async function addLog(doc: PDFDocument, p: Project, font: PDFFont, bold: PDFFont) {
+/** "12.5 m2" to "12.5 m²" (the standard PDF fonts do have ² and ³). */
+const units = (s: string) => s.replace(/\b(m|ft)([23])\b/g, (_, u: string, n: string) => u + (n === '2' ? '²' : '³'));
+
+/** Append the markup log as A4 landscape pages. */
+async function addLog(doc: PDFDocument, p: Project, font: PDFFont, bold: PDFFont, appIcon?: Uint8Array) {
+  const mark = appIcon ? await doc.embedPng(appIcon).catch(() => null) : null;
   const W = 842, H = 595, M = 36;
   const netBy = W - 2 * M - (34 + 40 + 52 + 310 + 80 + 74 + 70);
   const cols = [
@@ -273,10 +277,11 @@ async function addLog(doc: PDFDocument, p: Project, font: PDFFont, bold: PDFFont
   ];
   const ink = rgb(0.07, 0.09, 0.15), muted = rgb(0.4, 0.44, 0.52), line = rgb(0.82, 0.84, 0.88);
   const rows = [...p.markups].sort((a, b) => a.n - b.n);
+  const firstPage = doc.getPageCount();
   let page = doc.addPage([W, H]);
   let y = H - M;
   const header = (first: boolean) => {
-    page.drawText('Redline log', { x: M, y: y - 16, size: 16, font: bold, color: ink });
+    page.drawText('Markup log', { x: M, y: y - 16, size: 16, font: bold, color: ink });
     const meta = latin1(`${p.drawing}${p.rev ? `  Rev ${p.rev}` : ''}  -  ${rows.length} markup${rows.length === 1 ? '' : 's'}  -  exported ${new Date().toISOString().slice(0, 10)}`);
     page.drawText(meta, { x: M, y: y - 32, size: 9, font, color: muted });
     if (!first) page.drawText('(continued)', { x: W - M - 50, y: y - 16, size: 9, font, color: muted });
@@ -291,7 +296,7 @@ async function addLog(doc: PDFDocument, p: Project, font: PDFFont, bold: PDFFont
   for (const m of rows) {
     const rep = repliesLine(m);
     const cells = [
-      String(m.n), String(m.page), KIND_LABEL[m.kind], latin1((describe(m) || '-') + (rep ? `\nComments: ${rep}` : '') + (m.layer ? `\nLayer: ${layerName(m)}` : '')), latin1(quantityLine(m, p.scales[String(m.page)]) || '-'),
+      String(m.n), String(m.page), KIND_LABEL[m.kind], latin1((describe(m) || '-') + (rep ? `\nComments: ${rep}` : '') + (m.layer ? `\nLayer: ${layerName(m)}` : '')), latin1(units(quantityLine(m, p.scales[String(m.page)]) || '-')),
       STATUS_LABEL[m.status], latin1(m.author || '-'), m.date,
     ];
     const rawDesc = (describe(m) || '-') + (rep ? `\nComments: ${rep}` : '') + (m.layer ? `\nLayer: ${layerName(m)}` : '');
@@ -313,7 +318,13 @@ async function addLog(doc: PDFDocument, p: Project, font: PDFFont, bold: PDFFont
     y -= hgt;
     page.drawLine({ start: { x: M, y: y + 9 }, end: { x: W - M, y: y + 9 }, thickness: 0.5, color: line });
   }
-  page.drawText('Made with Vynoriq PlanMark - free and open source - vynoriq.com/tools/planmark', { x: M, y: M - 14, size: 7.5, font, color: muted });
+  const own = doc.getPages().slice(firstPage);
+  own.forEach((pg, i) => {
+    if (mark) pg.drawImage(mark, { x: M, y: M - 18, width: 14, height: 14 });
+    pg.drawText('Made with Vynoriq PlanMark, vynoriq.com/tools/planmark', { x: mark ? M + 19 : M, y: M - 14, size: 7.5, font, color: muted });
+    const t = `Page ${i + 1} of ${own.length}`;
+    pg.drawText(t, { x: W - M - font.widthOfTextAtSize(t, 7.5), y: M - 14, size: 7.5, font, color: muted });
+  });
 }
 
 /** Take-off totals as an A4 landscape page (2.0, used by the summary PDF). */
@@ -328,7 +339,7 @@ function addTakeoffPage(doc: PDFDocument, p: Project, font: PDFFont, bold: PDFFo
   const cols = [['Group', 260], ['Items', 60], [u.len[1], 100], [u.area[1], 100], [u.vol[1], 100], ['Count (nr)', 80], ['No scale', 70]] as const;
   let y = H - M - 70, x = M;
   page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 20, color: rgb(0.94, 0.95, 0.97) });
-  for (const [k, w] of cols) { page.drawText(k, { x: x + 4, y, size: 9, font: bold, color: ink }); x += w; }
+  for (const [k, w] of cols) { page.drawText(units(k), { x: x + 4, y, size: 9, font: bold, color: ink }); x += w; }
   y -= 22;
   const f = (v: number, d: number) => (v ? (v / d).toFixed(2) : '-');
   for (const r of rows) {
@@ -355,13 +366,18 @@ export interface ExportOptions {
   replaceExisting?: boolean;
   /** 2.1: draws text the standard fonts cannot (Arabic, Urdu, …); supplied by the browser app. */
   raster?: Rasterize;
+  /** PNG of the PlanMark icon for the footer of the log pages. */
+  icon?: Uint8Array;
 }
 
+/** Writing into a protected PDF gives a damaged file, so say so instead. */
+export const PROTECTED = 'This drawing is password-protected, so markups cannot be written into it. Export the Summary PDF or Excel list, or open an unprotected copy of the drawing.';
 export const ATTACH_ORIGINAL = 'planmark-original.pdf';
 export const ATTACH_MARKUPS = 'planmark-markups.json';
 
 export async function exportMarkedPdf(original: ArrayBuffer | Uint8Array, p: Project, opt: ExportOptions = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.load(original, { ignoreEncryption: true, updateMetadata: false });
+  if (doc.isEncrypted) throw new Error(PROTECTED);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const pages = doc.getPages();
@@ -381,7 +397,7 @@ export async function exportMarkedPdf(original: ArrayBuffer | Uint8Array, p: Pro
       if (opt.comments) addComment(doc, page, m, map);
     }
   }
-  if (opt.includeLog !== false) await addLog(doc, { ...p, markups: shown }, font, bold);
+  if (opt.includeLog !== false) await addLog(doc, { ...p, markups: shown }, font, bold, opt.icon);
   TX = null;
   if (opt.editable) {
     const orig = original instanceof Uint8Array ? original : new Uint8Array(original);
@@ -394,16 +410,17 @@ export async function exportMarkedPdf(original: ArrayBuffer | Uint8Array, p: Pro
 }
 
 /** 2.0: a short PDF report of the markups list and take-off totals, without the drawing. */
-export async function exportSummaryPdf(p: Project, opt: { visibleOnly?: boolean; raster?: Rasterize } = {}): Promise<Uint8Array> {
+export async function exportSummaryPdf(p: Project, opt: { visibleOnly?: boolean; raster?: Rasterize; icon?: Uint8Array } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   TX = new Texts(doc, opt.raster);
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const hid = opt.visibleOnly === false ? new Set<string>() : hiddenLayers(p);
   const q = { ...p, markups: p.markups.filter((m) => !hid.has(layerName(m))) };
-  await addLog(doc, q, font, bold);
+  await addLog(doc, q, font, bold, opt.icon);
   addTakeoffPage(doc, q, font, bold);
   TX = null;
+  doc.setCreator('Vynoriq PlanMark');
   doc.setTitle(latin1(`Markup summary ${p.drawing}${p.rev ? ` Rev ${p.rev}` : ''}`));
   doc.setProducer('Vynoriq PlanMark 2.0');
   return doc.save();

@@ -1,5 +1,5 @@
 import { PDFDocument } from 'pdf-lib';
-import { stampBox } from './geometry';
+import { stampBox, stampSizeFor } from './geometry';
 import { newId, nextNumber, today } from './project';
 import type { Markup, PageSize, Project } from './types';
 
@@ -8,9 +8,11 @@ import type { Markup, PageSize, Project } from './types';
 /** Append the pages of other PDFs after the current ones (existing sheet numbers and markups stay as they are). */
 export async function appendPdfs(base: Uint8Array, more: { name: string; bytes: Uint8Array }[]): Promise<{ bytes: Uint8Array; added: { name: string; pages: number }[] }> {
   const doc = await PDFDocument.load(base, { ignoreEncryption: true, updateMetadata: false });
+  if (doc.isEncrypted) throw new Error('This drawing is password-protected, so sheets cannot be added to it.');
   const added: { name: string; pages: number }[] = [];
   for (const f of more) {
     const src = await PDFDocument.load(f.bytes, { ignoreEncryption: true, updateMetadata: false });
+    if (src.isEncrypted) throw new Error(`"${f.name}" is password-protected, so its sheets cannot be copied.`);
     const pages = await doc.copyPages(src, src.getPageIndices());
     pages.forEach((pg) => doc.addPage(pg));
     added.push({ name: f.name, pages: pages.length });
@@ -34,7 +36,9 @@ export function parseRange(s: string, count: number): number[] {
 /** Copy some sheets of a PDF into a new PDF. */
 export async function extractPages(bytes: Uint8Array, pages: number[]): Promise<Uint8Array> {
   const src = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  if (src.isEncrypted) throw new Error('This drawing is password-protected, so its sheets cannot be copied.');
   const doc = await PDFDocument.create();
+  doc.setCreator('Vynoriq PlanMark');
   for (const pg of await doc.copyPages(src, pages.map((n) => n - 1))) doc.addPage(pg);
   return doc.save();
 }
@@ -45,7 +49,7 @@ export function stampAll(p: Project, wording: string, corner: Corner, meta: { au
   let n = nextNumber(p.markups);
   const text = `${wording}\n${today()}${meta.author ? ` · ${meta.author}` : ''}`;
   return pages.map((size, i) => {
-    const m: Markup = { id: newId(), n: n++, kind: 'stamp', page: i + 1, pts: [[0, 0]], text, note: `${wording.split('\n')[0]} (all sheets)`, color: meta.color,
+    const m: Markup = { id: newId(), n: n++, kind: 'stamp', page: i + 1, pts: [[0, 0]], text, fs: stampSizeFor(size), note: `${wording.split('\n')[0]} (all sheets)`, color: meta.color,
       status: 'open', author: meta.author, date: today(), source: 'manual', rev: p.rev, ...(meta.layer ? { layer: meta.layer } : {}) };
     const b = stampBox(m), M = Math.max(24, Math.min(size.w, size.h) * 0.04);
     const x = corner === 'tr' || corner === 'br' ? size.w - M - b.w : M, y = corner === 'bl' || corner === 'br' ? size.h - M - b.h : M + 10;

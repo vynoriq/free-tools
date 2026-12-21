@@ -1,5 +1,18 @@
 # PlanMark changelog
 
+## Unreleased
+
+- New workspace look in dark and light, matching vynoriq.com.
+- One view bar under the drawing: sheet, zoom, fit page, fit width, rotate left, rotate right. Rotating changes only the view.
+- Properties panel and markups list can be folded away.
+- Stamps: choose the wording before placing. Stamps are larger on big sheets.
+- Large sheets stay sharp when zoomed in.
+- Line, Arrow and Polyline now show their length in Properties and in the markups list. Tick "Show length on the drawing" to print it. They never count in the take-off.
+- If a sheet has no scale, choose it right in the Properties panel.
+- Start page heading now reads "PlanMark: free PDF measuring tool, markup and revision compare".
+- The PlanMark icon is now in the Help window, the PDF log footer and the phone home screen.
+- Password-protected PDFs open after asking for the password. Clearer messages for damaged files.
+
 ## 2.0 — December 2026
 
 A bigger update for everyday plan review. Everything from 0.4 still works, and markups saved in the browser or in `.planmark.json` files open unchanged.

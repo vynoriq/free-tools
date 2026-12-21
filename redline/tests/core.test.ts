@@ -101,8 +101,8 @@ describe('project', () => {
     p.markups = [mk({ n: 3 }), mk({ id: 'y', n: 3 }), mk({ id: 'z', page: 9 })];
     const back = parseProject(JSON.stringify(p), 1);
     expect(back.markups.map((m) => m.n)).toEqual([3, 4]);
-    expect(() => parseProject('{"app":"other"}', 1)).toThrow(/not a Vynoriq/);
-    expect(() => parseProject('nope', 1)).toThrow(/not valid JSON/);
+    expect(() => parseProject('{"app":"other"}', 1)).toThrow(/not a PlanMark/);
+    expect(() => parseProject('nope', 1)).toThrow(/could not be read as PlanMark/);
     expect(nextNumber(back.markups)).toBe(5);
   });
 

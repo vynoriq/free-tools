@@ -1,4 +1,4 @@
-import type { Markup, Pt, Units } from './types';
+import { LINE_KINDS, type Markup, type Pt, type Units } from './types';
 
 /* 2.0: metric or imperial display. Values are always stored in site millimetres; only the text changes. */
 let UNITS: Units = 'metric';
@@ -132,15 +132,30 @@ export function quantity(m: Markup, mmPerPt: number | undefined): Quantity | nul
   return { value: mm2, unit: 'mm2', text: formatArea(mm2), extra: `perimeter ${formatLength(per)}${nh ? ` · ${nh} cutout${nh === 1 ? '' : 's'}` : ''}` };
 }
 
+/** Length of a plain line, arrow or polyline. For information only: quantity() and the take-off leave these out. */
+export function lineLength(m: Markup, mmPerPt: number | undefined): Quantity | null {
+  if (!LINE_KINDS.includes(m.kind) || m.pts.length < 2) return null;
+  return quantity({ ...m, kind: 'polylength' }, mmPerPt);
+}
+/** What to print next to the markup on the sheet, on screen and in the exported PDF. */
+export function sheetQuantity(m: Markup, mmPerPt: number | undefined): Quantity | null {
+  if (!LINE_KINDS.includes(m.kind)) return quantity(m, mmPerPt);
+  return m.showLen && mmPerPt ? lineLength(m, mmPerPt) : null;
+}
+/** What the Markups list and the logs show: lines without a scale stay blank. */
+export function listQuantity(m: Markup, mmPerPt: number | undefined): Quantity | null {
+  return quantity(m, mmPerPt) ?? (mmPerPt ? lineLength(m, mmPerPt) : null);
+}
+
 /** Where to print the measurement on the sheet. */
 export function labelAnchor(m: Markup): Pt {
   if (m.kind === 'area' || m.kind === 'perimeter') return centroid(m.pts);
   if (m.kind === 'angle' && m.pts[1]) return [m.pts[1][0] + 16, m.pts[1][1] - 10];
-  if (m.kind === 'polylength' && m.pts.length > 1) {
+  if ((m.kind === 'polylength' || m.kind === 'polyline') && m.pts.length > 1) {
     const i = Math.max(1, Math.floor(m.pts.length / 2)), a = m.pts[i - 1]!, b = m.pts[i]!;
     return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6];
   }
-  if (m.kind === 'length') {
+  if (m.kind === 'length' || m.kind === 'line' || m.kind === 'arrow') {
     const a = m.pts[0]!, b = m.pts[m.pts.length - 1]!;
     return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 6];
   }
@@ -198,7 +213,7 @@ export function depthLabel(kind: Markup['kind']): string | null {
 
 /** One line for logs: "6.14 m x 3000 mm = 18.42 m2", or just the quantity. */
 export function quantityLine(m: Markup, mmPerPt: number | undefined): string {
-  const base = quantityPlain(quantity(m, mmPerPt));
+  const base = quantityPlain(listQuantity(m, mmPerPt));
   const d = derived(m, mmPerPt);
   const dep = UNITS === 'imperial' ? feetInches(m.depth ?? 0) : `${Math.round(m.depth ?? 0)} mm`;
   return d ? `${base} x ${dep} = ${d.plain}` : base;

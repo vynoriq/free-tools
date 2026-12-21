@@ -13,6 +13,8 @@ export const KINDS: readonly Kind[] = ['cloud', 'rect', 'arrow', 'line', 'pen', 
 export type CloudShape = 'rect' | 'ellipse' | 'poly';
 export const ARCS = [{ v: 5, label: 'Small' }, { v: 9, label: 'Medium' }, { v: 15, label: 'Large' }] as const;
 export const MEASURE_KINDS: readonly Kind[] = ['length', 'area', 'count', 'polylength', 'perimeter', 'angle'];
+/** Plain lines: their length is shown for information and never counts in the take-off. */
+export const LINE_KINDS: readonly Kind[] = ['line', 'arrow', 'polyline'];
 /** Kinds drawn by clicking point after point (finish with double-click or Enter). */
 export const MULTI_KINDS: readonly Kind[] = ['area', 'count', 'polygon', 'polyline', 'polylength', 'perimeter', 'angle'];
 /** True when the markup is drawn click by click (including polygon clouds). */
@@ -36,7 +38,7 @@ export interface Markup {
   pts: Pt[];
   /** For kinds 'text' and 'stamp': the words written on the drawing. */
   text?: string;
-  /** What changed on site — goes into the redline log. */
+  /** What changed on site — goes into the markup log. */
   note: string;
   color: string;
   /** Line weight in points (default depends on the kind). */
@@ -59,7 +61,7 @@ export interface Markup {
   layer?: string;
   /** 2.0: 0.1 to 1 (missing = 1). */
   opacity?: number;
-  /** 2.0: font size in points for text, callouts and Cloud+ notes (missing = 11). */
+  /** 2.0: font size in points for text, callouts and Cloud+ notes (missing = 11). Stamps scale with it too. */
   fs?: number;
   /** 2.0: symbol id from the symbol library (kind 'symbol'). */
   symbol?: string;
@@ -67,6 +69,8 @@ export interface Markup {
   locked?: boolean;
   /** 2.0: review comments under the markup. */
   replies?: Reply[];
+  /** 2.1: print the length on the sheet (line, arrow and polyline only). */
+  showLen?: boolean;
   /** 2.1: cutouts inside an area (each a polygon); their area is taken off. */
   holes?: Pt[][];
   /** 2.1: values for the project's own columns in the Markups list. */

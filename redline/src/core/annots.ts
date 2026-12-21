@@ -55,7 +55,7 @@ const isoDate = (d: string | undefined) => { const m = d?.match(/^D?:?(\d{4})(\d
 function fullBox(m: Markup): Box {
   const b = markupBox(m), [tx, ty] = tagCenter(m);
   const pts: Pt[] = [[b.x, b.y], [b.x + b.w, b.y + b.h], [tx - TAG_R, ty - TAG_R], [tx + TAG_R, ty + TAG_R]];
-  if (['length', 'area', 'count', 'polylength', 'perimeter', 'angle'].includes(m.kind)) { const [lx, ly] = labelAnchor(m); pts.push([lx - 50, ly - 12], [lx + 60, ly + 6]); }
+  if (['length', 'area', 'count', 'polylength', 'perimeter', 'angle'].includes(m.kind) || m.showLen) { const [lx, ly] = labelAnchor(m); pts.push([lx - 50, ly - 12], [lx + 60, ly + 6]); }
   const r = bounds(pts);
   return { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 };
 }
