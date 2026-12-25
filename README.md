@@ -13,6 +13,13 @@ No account. No upload. No watermark. Works on phone and PC.
 
 > 🌐 **More free tools and Windows software at [vynoriq.com](https://vynoriq.com)**: [Free tools](https://vynoriq.com/tools/) · [Toolbox](https://vynoriq.com/tools/all/) · [Software](https://vynoriq.com/software/)
 
+## In short
+
+- **What it does:** A set of free browser tools for PDF, images, video, Urdu text and construction, including Bluebeam-style markup and a Primavera P6 XER viewer.
+- **Why use it:** Stop paying monthly for simple jobs. Everything runs in your browser, nothing is uploaded, no account and no watermark.
+- **Price:** Free. More free tools and software at [vynoriq.com](https://vynoriq.com).
+
+
 ## Request a tool or an AI agent
 
 Missing a tool you pay for today? **[Request a free tool](https://github.com/vynoriq/free-tools/issues/new?template=tool-request.yml)** or **[an AI agent](https://github.com/vynoriq/free-tools/issues/new?template=agent-request.yml)**, and add a 👍 to the ideas you like. The most-voted ideas are built first: see the [roadmap](ROADMAP.md).
