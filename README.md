@@ -11,6 +11,8 @@ No account. No upload. No watermark. Works on phone and PC.
 
 </div>
 
+> 🌐 **More free tools and Windows software at [vynoriq.com](https://vynoriq.com)**: [Free tools](https://vynoriq.com/tools/) · [Toolbox](https://vynoriq.com/tools/all/) · [Software](https://vynoriq.com/software/)
+
 ## Request a tool or an AI agent
 
 Missing a tool you pay for today? **[Request a free tool](https://github.com/vynoriq/free-tools/issues/new?template=tool-request.yml)** or **[an AI agent](https://github.com/vynoriq/free-tools/issues/new?template=agent-request.yml)**, and add a 👍 to the ideas you like. The most-voted ideas are built first: see the [roadmap](ROADMAP.md).
@@ -140,3 +142,11 @@ Issues and pull requests are welcome: bug reports, new tools, translations (Urdu
 <div align="center">
 Built by <a href="https://vynoriq.com/about">Vynoriq</a> · <a href="https://vynoriq.com">vynoriq.com</a>
 </div>
+
+## More from Vynoriq
+
+🌐 **Visit [vynoriq.com](https://vynoriq.com)** for more free tools and software, all free to start and with no sign-up:
+
+- **[Free browser tools](https://vynoriq.com/tools/)**: PDF, images, video, Urdu, construction calculators. Everything runs in your browser and nothing is uploaded.
+- **[Toolbox](https://vynoriq.com/tools/all/)**: hundreds of small tools in one place.
+- **[Windows software](https://vynoriq.com/software/)**: Planner Pro, Commercial, DocControl, ShowMe, Dub, Enhance and more.
